@@ -2636,7 +2636,16 @@ button.tab-link { border: 0; background: transparent; font: inherit; font-size: 
     background: var(--warn-bg); color: var(--warn-text); font-size: 14px; font-weight: 600;
   }
   .ts-read .ts-now { font-size: 13px; }
+  /* A line opens the sheet to change it; Add a line, under the list. */
+  .ts-read .is-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ts-read .is-tap:active { background: var(--surface-2); }
+  .ts-read-add { width: 100%; margin-top: var(--s3); }
 }
+/* The phone Timesheet's sheet: times, words, then Save and Delete. */
+.ts-sheet-form { gap: var(--s3); padding: var(--s2) var(--s1) 0; }
+.ts-sheet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); padding: var(--s4) var(--s1) 0; }
+.ts-sheet-acts:has(.ts-sheet-del[hidden]) { grid-template-columns: 1fr; }  /* a new line: Save alone */
+.ts-sheet-acts .btn { width: 100%; }
 
 /* Opening a page: its parts slide up into place, not in from the side --
    which on a phone pushed them past the edge of the screen. */

@@ -1142,6 +1142,64 @@
     }
   }
 
+  // ------------------------------------------------------------ phone lines
+  // On a phone the Day's lines are a list. A tap on one opens a sheet to
+  // change its times and words, or delete it; Add a line opens it empty
+  // for the hour after the last line. It saves as the Calendar's window
+  // does, and comes back to this day.
+  function initTsSheet() {
+    var sheet = document.getElementById("ts-sheet");
+    if (!sheet || typeof sheet.showModal !== "function") return;
+    var form = document.getElementById("ts-sheet-form");
+    var del = sheet.querySelector(".ts-sheet-del");
+    var words = document.getElementById("tss-text");
+    var title = document.getElementById("ts-sheet-title");
+    function set(name, value) { form.querySelector('[name="' + name + '"]').value = value; }
+    function hourAfter(hhmm) {
+      var m = (clockMinutesOf(hhmm) + 60) % 1440;
+      return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2);
+    }
+
+    function open(id, start, end, text) {
+      set("id", id || "");
+      set("start", start);
+      set("end", end);
+      words.value = text || "";
+      var written = !!(id && text);
+      title.textContent = written ? "Change this line" : "Write a line";
+      del.hidden = !written;
+      if (written) del.action = "/line/" + id + "/delete";
+      sheet.showModal();
+      fitGrow(words);
+    }
+
+    document.addEventListener("click", function (e) {
+      var line = e.target.closest && e.target.closest(".ts-read .is-tap");
+      if (line) {
+        open(line.dataset.id, line.dataset.start, line.dataset.end, line.dataset.text);
+        return;
+      }
+      var add = e.target.closest && e.target.closest(".ts-read-add");
+      if (add) {
+        var from = add.dataset.from;
+        if (!from) {
+          var now = new Date();
+          from = ("0" + now.getHours()).slice(-2) + ":00";
+        }
+        open("", from, hourAfter(from), "");
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      var line = e.target.closest && e.target.closest(".ts-read .is-tap");
+      if (!line || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      line.click();
+    });
+    sheet.addEventListener("click", function (e) {
+      if (e.target === sheet || (e.target.closest && e.target.closest("[data-sheet-close]"))) sheet.close();
+    });
+  }
+
   // ------------------------------------------------------------ slides
   // Each part slides in after the one before it: its place among its
   // siblings, as --i (capped, so a long list doesn't keep you waiting).
@@ -3430,5 +3488,6 @@
     initTimesheetScroll();
     initTimesheetPng();
     initGrowText();
+    initTsSheet();
   });
 })();

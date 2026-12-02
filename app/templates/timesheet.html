@@ -57,13 +57,18 @@
     <li class="ts-chip ts-chip-copied" id="ts-copied-count"{{ ' hidden' if not posts }}>{{ icon('check') }}<span><b>{{ posts|selectattr('copied')|list|length }} of {{ posts|length }}</b> copied</span></li>
   </ul>
 
-  {# A phone only looks at the day: its lines, as on the All tab. #}
+  {# A phone shows the day's lines as a list, as on the All tab. A tap on a
+     line opens the sheet below to change it; Add a line opens it empty. #}
   <div class="phone-only">
     {% if lines %}
     <ul class="ta-lines ts-read" aria-label="Your time on {{ day.strftime('%A %d %B') }}">
       {% for line in lines %}
-      <li class="ta-line{{ ' ta-break' if line.is_break }}{{ ' ta-blank' if not line.text }}">
-        <span class="ta-span">{{ line.span or (line.start ~ '–' ~ line.end) }}</span>
+      {% set span = line.span or (line.start ~ '–' ~ line.end) %}
+      <li class="ta-line{{ ' ta-break' if line.is_break }}{{ ' ta-blank' if not line.text }}{{ ' is-tap' if not line.is_break }}"
+          {%- if not line.is_break %} role="button" tabindex="0" aria-haspopup="dialog"
+          aria-label="{{ ('Change ' if line.text else 'Write ') ~ span }}"
+          data-id="{{ line.id or '' }}" data-start="{{ line.start }}" data-end="{{ line.end }}" data-text="{{ line.text }}"{% endif %}>
+        <span class="ta-span">{{ span }}</span>
         <span class="ta-text">{{ line.text or 'Not written' }}</span>
         <span class="ta-len">{% if line.is_now %}<span class="badge ts-now">Now</span>{% else %}{{ line.length }}{% endif %}</span>
         <span class="ta-mark">{% if line.copied %}{{ icon('check', 'icon icon-inline') }}<span class="visually-hidden">copied</span>{% endif %}</span>
@@ -73,7 +78,38 @@
     {% else %}
     <p class="ta-none ta-nothing">Nothing logged this day.</p>
     {% endif %}
+    <button type="button" class="btn btn-secondary ts-read-add" aria-haspopup="dialog"
+            data-from="{{ (lines|rejectattr('is_break')|list|last).end if lines|rejectattr('is_break')|list else '' }}">{{ icon('plus') }}Add a line</button>
   </div>
+  <dialog class="pf-pop ts-sheet" id="ts-sheet" aria-labelledby="ts-sheet-title">
+    <div class="pf-inner">
+      <div class="pf-head">
+        <div class="pf-who"><p class="pf-name" id="ts-sheet-title">Change this line</p></div>
+        <button type="button" class="btn btn-icon pf-close" data-sheet-close aria-label="Close">{{ icon('x') }}</button>
+      </div>
+      <form method="post" action="{{ url_for('main.calendar_line') }}" class="form js-once ts-sheet-form" id="ts-sheet-form" autocomplete="off">
+        <input type="hidden" name="date" value="{{ day.isoformat() }}">
+        <input type="hidden" name="id">
+        <input type="hidden" name="back" value="{{ request.path }}">
+        <div class="field-row">
+          <div class="field"><label for="tss-start">From</label><input type="time" id="tss-start" name="start" required></div>
+          <div class="field"><label for="tss-end">To</label><input type="time" id="tss-end" name="end" required></div>
+        </div>
+        <div class="field">
+          <label for="tss-text">What you worked on</label>
+          <textarea id="tss-text" name="text" class="grow-text" rows="1" maxlength="{{ max_length }}" autocomplete="off"
+                    {%- if recent %} data-suggest="ts-recent"{% endif %}></textarea>
+        </div>
+      </form>
+      <div class="ts-sheet-acts">
+        <button type="submit" form="ts-sheet-form" class="btn btn-primary">{{ icon('check') }}Save</button>
+        <form method="post" class="ts-sheet-del js-once" autocomplete="off" hidden>
+          <input type="hidden" name="back" value="{{ request.path }}">
+          <button type="submit" class="btn btn-secondary" data-confirm="Delete this line?">{{ icon('trash') }}Delete</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
 
   {# Always to this page's own date, so a page left open past midnight still
      saves to the day it shows. #}

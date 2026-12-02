@@ -2063,11 +2063,12 @@ def calendar_day(date_str=None):
 @main_bp.route("/calendar/line", methods=["POST"])
 @login_required
 def calendar_line():
-    """A line added or changed from the Calendar: from the box a block opens,
-    or by dragging its edge. Back to the same view afterwards."""
+    """A line added or changed from the Calendar -- from the box a block
+    opens, or by dragging its edge -- or from the phone Timesheet's sheet.
+    Back to the same view afterwards."""
     form = request.form
     back = form.get("back", "")
-    if not back.startswith("/calendar/") or "//" in back:
+    if not (back.startswith("/calendar/") or back == "/timesheet" or back.startswith("/timesheet/")) or "//" in back:
         back = url_for("main.calendar_week")
     try:
         day = datetime.strptime(form.get("date", ""), "%Y-%m-%d").date()
