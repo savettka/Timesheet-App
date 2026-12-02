@@ -1142,6 +1142,65 @@
     }
   }
 
+  // ------------------------------------------------------------ team
+  // The admin's Team board stays live: each member's figures are fetched
+  // again every 30 seconds (and on coming back to the tab), and in between
+  // a working member's hours and a running timer count up by themselves.
+  function initTeam() {
+    var grid = document.querySelector(".team-grid[data-team-url]");
+    if (!grid || !window.fetch) return;
+    var since = Date.now();
+    function hours(seconds) {
+      var m = Math.floor(seconds / 60);
+      return Math.floor(m / 60) + "h " + ("0" + (m % 60)).slice(-2) + "m";
+    }
+    function clock(seconds) {
+      return Math.floor(seconds / 3600) + ":" + ("0" + Math.floor(seconds % 3600 / 60)).slice(-2) + ":" +
+        ("0" + (seconds % 60)).slice(-2);
+    }
+    function field(card, name) { return card.querySelector('[data-f="' + name + '"]'); }
+
+    function tick() {
+      var gone = Math.floor((Date.now() - since) / 1000);
+      grid.querySelectorAll("[data-member]").forEach(function (card) {
+        if (card.dataset.live === "1") field(card, "worked").textContent = hours((parseInt(card.dataset.worked, 10) || 0) + gone);
+        var box = field(card, "timer"), shown = field(card, "timer-clock");
+        if (!box.hidden) shown.textContent = clock((parseInt(shown.dataset.elapsed, 10) || 0) + gone);
+      });
+    }
+    function refresh() {
+      fetch(grid.dataset.teamUrl, { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          since = Date.now();
+          data.members.forEach(function (m) {
+            var card = grid.querySelector('[data-member="' + m.id + '"]');
+            if (!card) return;
+            card.dataset.worked = m.worked_seconds;
+            card.dataset.live = m.live ? "1" : "0";
+            card.className = card.className.replace(/\bstate-\S+/, "state-" + m.state);
+            field(card, "label").textContent = m.label;
+            field(card, "worked").textContent = m.worked;
+            field(card, "week").textContent = m.week;
+            field(card, "target").textContent = m.target;
+            var box = field(card, "timer");
+            box.hidden = !m.timer;
+            if (m.timer) {
+              field(card, "timer-text").textContent = m.timer.text;
+              var shown = field(card, "timer-clock");
+              shown.dataset.elapsed = m.timer.elapsed;
+              shown.textContent = clock(m.timer.elapsed);
+            }
+          });
+        })
+        .catch(function () { /* the last figures stay until the next try */ });
+    }
+    setInterval(tick, 1000);
+    setInterval(function () { if (document.visibilityState === "visible") refresh(); }, 30000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refresh(); });
+  }
+
   // ------------------------------------------------------------ send again
   // "Send again" for an emailed code waits out the minute since the last
   // one: "Send again in 42s", then it can be pressed.
@@ -3515,5 +3574,6 @@
     initGrowText();
     initTsSheet();
     initSendAgain();
+    initTeam();
   });
 })();

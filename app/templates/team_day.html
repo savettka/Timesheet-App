@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}{{ member.name }}{% endblock %}
+{% block page_title %}{{ member.name }}{% endblock %}
+{# One member's day, as their Timesheet lists it: to look at only. #}
+{% block content %}
+<p class="team-back"><a class="link" href="{{ url_for('main.team') }}">{{ icon('chevron-left') }}Team</a></p>
+<section class="card team-day" aria-labelledby="team-day-title">
+  <div class="team-day-nav">
+    <a class="btn btn-icon btn-secondary" href="{{ url_for('main.team_day', user_id=member.id, date_str=prev_date.isoformat()) }}"
+       aria-label="The day before">{{ icon('chevron-left') }}</a>
+    <h2 class="team-day-title" id="team-day-title">{{ day.strftime('%A %d %B') }}</h2>
+    {% if next_date %}
+    <a class="btn btn-icon btn-secondary" href="{{ url_for('main.team_day', user_id=member.id, date_str=next_date.isoformat()) if next_date != today else url_for('main.team_day', user_id=member.id) }}"
+       aria-label="The day after">{{ icon('chevron-right') }}</a>
+    {% else %}<span class="btn btn-icon btn-secondary team-day-blank" aria-hidden="true"></span>{% endif %}
+  </div>
+  <ul class="ts-sum">
+    {% if day == today %}<li class="ts-chip">{{ member.label }}</li>{% endif %}
+    {% if day_span %}<li class="ts-chip">{{ icon('clock') }}{{ day_span }} · <b>{{ day_worked }}</b> worked</li>{% endif %}
+  </ul>
+  {% if lines %}
+  <ul class="ta-lines team-lines" aria-label="{{ member.name }}'s time on {{ day.strftime('%A %d %B') }}">
+    {% for line in lines %}
+    <li class="ta-line{{ ' ta-break' if line.is_break }}{{ ' ta-blank' if not line.text }}">
+      <span class="ta-span">{{ line.span }}</span>
+      <span class="ta-text">{{ line.text or 'Not written' }}</span>
+      <span class="ta-len">{% if line.is_now %}<span class="badge ts-now">Now</span>{% else %}{{ line.length }}{% endif %}</span>
+      <span class="ta-mark">{% if line.copied %}{{ icon('check', 'icon icon-inline') }}<span class="visually-hidden">copied</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="ta-none ta-nothing">Nothing logged this day.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -153,9 +153,8 @@
           ('main.reports', 'Reports', 'chart', ['main.reports', 'main.reports_time']),
           ('main.history', 'History', 'list', ['main.history', 'main.edit_entry']),
       ] + ([('main.pay', 'Pay', 'wallet', ['main.pay'])] if has_pay else [])),
-      ('Manage', [
-          ('main.settings', 'Settings', 'sliders', ['main.settings']),
-      ]),
+      ('Manage', ([('main.team', 'Team', 'users', ['main.team', 'main.team_day'])] if current_user.is_admin else [])
+          + [('main.settings', 'Settings', 'sliders', ['main.settings'])]),
   ] %}
   {% set nav_items = nav_sections|map(attribute=1)|sum(start=[]) %}
   {# Phones: four pages under the thumb, the rest behind More. The Calendar

@@ -279,6 +279,7 @@
         <p class="pf-sub">{{ user.username }}{% if user.email %} &middot; {{ user.email }}{% endif %}</p>
       </div>
     </div>
+    {% if not user.is_admin %}<p class="hint team-seen">Your admin can see your timesheet.</p>{% endif %}
     <div class="form-actions">
       <button type="button" class="btn btn-secondary" data-profile-open="edit">{{ icon('user') }}Edit profile</button>
       <button type="button" class="btn btn-secondary" data-profile-open="password">{{ icon('lock') }}Change password</button>

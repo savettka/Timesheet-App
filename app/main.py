@@ -923,6 +923,115 @@ def api_palette():
     )
 
 
+# ------------------------------------------------------------- the team
+
+def admin_only():
+    """The Team pages are for an admin; to anyone else they don't exist."""
+    if not current_user.is_admin:
+        abort(404)
+
+
+def team_member(user, now):
+    """One member as the Team board shows them: where their day is, the
+    hours worked today and this week against its target, and the timer."""
+    state, entry = punch_state(user.id, now)
+    today = logic.work_day(entry if state != "done" else None, now)
+    shown = entry if entry is not None else TimeEntry.query.filter_by(user_id=user.id, date=today).first()
+    worked = logic.entry_total_hours(shown, now=now) if shown is not None and shown.login_time else 0.0
+    monday = today - timedelta(days=today.weekday())
+    days = [monday + timedelta(days=i) for i in range(7)]
+    entries = get_entries_for_range(user.id, days[0], days[-1])
+    week = sum(logic.entry_total_hours(e, now=now) for d, e in entries.items() if e.login_time and d <= today)
+    # The weekly target, as on Home and the Week tab: moved only by leave or a
+    # day's own target.
+    target = logic.week_base_hours(user, monday) + sum(
+        logic.target_hours_for(user, d, entries.get(d)) - logic.entry_target_hours(user, d) for d in days)
+    timer = timer_view(user, now)
+    return SimpleNamespace(
+        id=user.id, user=user, name=user.display_name or user.username,
+        state=state, label=punch_label(state, entry), live=state == "working",
+        worked_seconds=int(worked * 3600), worked_text=logic.fmt_hours(worked),
+        week_text=logic.fmt_hours(week), target_text=logic.fmt_duration(max(0.0, target)),
+        timer=timer,
+    )
+
+
+def team_members(now):
+    """Everyone but the admin looking, by name."""
+    others = User.query.filter(User.id != current_user.id).all()
+    others.sort(key=lambda u: (u.display_name or u.username).casefold())
+    return [team_member(u, now) for u in others]
+
+
+@main_bp.route("/team")
+@login_required
+def team():
+    """The admin's live board: each member's day as it stands."""
+    admin_only()
+    return render_template("team.html", members=team_members(datetime.now()))
+
+
+@main_bp.route("/api/team")
+@login_required
+def api_team():
+    """The board's figures, fetched every 30 seconds to keep it live."""
+    admin_only()
+    return jsonify(members=[{
+        "id": m.id, "state": m.state, "label": m.label, "live": m.live,
+        "worked_seconds": m.worked_seconds, "worked": m.worked_text,
+        "week": m.week_text, "target": m.target_text,
+        "timer": {"text": m.timer.text, "elapsed": m.timer.elapsed} if m.timer else None,
+    } for m in team_members(datetime.now())])
+
+
+@main_bp.route("/team/<int:user_id>", endpoint="team_day")
+@main_bp.route("/team/<int:user_id>/<date_str>", endpoint="team_day")
+@login_required
+def team_day(user_id, date_str=None):
+    """One member's day, as their Timesheet lists it -- to look at only."""
+    admin_only()
+    member = db.session.get(User, user_id)
+    if member is None or member.id == current_user.id:
+        abort(404)
+    now = datetime.now()
+    today = work_day(member.id, now)
+    day = today
+    if date_str is not None:
+        try:
+            day = datetime.strptime(date_str, "%Y-%m-%d").date()
+        except ValueError:
+            day = None
+        if day is None or day.year < 1970 or day > today:
+            return redirect(url_for("main.team_day", user_id=member.id))
+
+    entry = TimeEntry.query.filter_by(user_id=member.id, date=day).first()
+    blocks = WorkBlock.query.filter_by(user_id=member.id, date=day).all()
+    minute = logic.day_minute(day, now)
+    lines = []
+    # A day they didn't log in and wrote nothing on has nothing to show --
+    # not the hours a Timesheet offers to fill in.
+    logged = (entry is not None and entry.login_time is not None) or any(b.text for b in blocks)
+    for start, end, block in (logic.timesheet_lines(entry, day, now, blocks) if logged else []):
+        recorded_break = block == logic.TIMESHEET_BREAK
+        text = "Break" if recorded_break else (block.text if block is not None else "")
+        lines.append(SimpleNamespace(
+            span=logic.fmt_span(start, end), length=logic.fmt_length(end - start), text=text,
+            is_break=recorded_break or text.casefold() == "break",
+            is_now=day == today and start <= minute < end,
+            copied=block is not None and not recorded_break and block.is_copied,
+        ))
+    day_span = worked = ""
+    if entry is not None and entry.login_time is not None:
+        until = logic.fmt_time(entry.logout_time) if entry.logout_time else "now"
+        worked = logic.fmt_hours(logic.entry_total_hours(entry, now=now))
+        day_span = f"{logic.fmt_time(entry.login_time)} – {until}"
+    return render_template(
+        "team_day.html", member=team_member(member, now), day=day, today=today, lines=lines,
+        prev_date=day - timedelta(days=1), next_date=None if day >= today else day + timedelta(days=1),
+        day_span=day_span, day_worked=worked,
+    )
+
+
 def punch_label(state, entry):
     """Where the day is, in plain words with the real time: "In at 9:30 AM",
     "Break at 1:15 PM", "Out at 6:30 PM", "Not in yet", "No logout on Sat

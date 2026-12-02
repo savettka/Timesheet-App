@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/avatar.html" import avatar %}
+{% block title %}Team{% endblock %}
+{% block page_title %}Team{% endblock %}
+{# The admin's live board: each member's day as it stands, kept up to date
+   by app.js (initTeam) from /api/team. A card opens that member's day. #}
+{% block content %}
+{% if members %}
+<ul class="team-grid" data-team-url="{{ url_for('main.api_team') }}">
+  {% for m in members %}
+  <li>
+    <a class="card team-card state-{{ m.state }}" href="{{ url_for('main.team_day', user_id=m.id) }}"
+       data-member="{{ m.id }}" data-worked="{{ m.worked_seconds }}" data-live="{{ 1 if m.live else 0 }}">
+      <span class="team-who">{{ avatar(m.user) }}<span class="team-name">{{ m.name }}</span></span>
+      <span class="team-status" data-f="label">{{ m.label }}</span>
+      <span class="team-figs">
+        <span class="team-fig"><span class="team-fig-label">Today</span><b data-f="worked">{{ m.worked_text }}</b></span>
+        <span class="team-fig"><span class="team-fig-label">This week</span><b><span data-f="week">{{ m.week_text }}</span> <span class="team-of">of <span data-f="target">{{ m.target_text }}</span></span></b></span>
+      </span>
+      <span class="team-timer" data-f="timer"{% if not m.timer %} hidden{% endif %}>
+        <span class="team-timer-text" data-f="timer-text">{{ m.timer.text if m.timer }}</span>
+        <span class="team-clock" data-f="timer-clock" data-elapsed="{{ m.timer.elapsed if m.timer else 0 }}">{{ m.timer.clock if m.timer }}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<section class="card team-none">
+  <p>No other members yet.</p>
+  <a class="btn btn-secondary" href="{{ url_for('main.settings') }}#team">{{ icon('plus') }}Add a member</a>
+</section>
+{% endif %}
+{% endblock %}

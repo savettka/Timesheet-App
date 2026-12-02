@@ -2643,6 +2643,51 @@ button.tab-link { border: 0; background: transparent; font: inherit; font-size: 
   .ts-read .is-tap:active { background: var(--surface-2); }
   .ts-read-add { width: 100%; margin-top: var(--s3); }
 }
+/* ==========================================================================
+   Team (admin): a live card for each member, and a member's day to look at.
+   ========================================================================== */
+.team-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s4); }
+.team-card {
+  display: flex; flex-direction: column; gap: var(--s3); height: 100%;
+  color: var(--text); text-decoration: none;
+  transition: border-color .15s ease, transform .16s var(--ease-out);
+}
+.team-card:hover { border-color: var(--line-strong); }
+.team-card:active { transform: translateY(1px); }
+.team-card.state-break { background: var(--tint-break); }
+.team-card.state-stale { background: var(--tint-stale); }
+.team-who { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.team-name { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-status { font-size: 15px; font-weight: 600; color: var(--text-2); }
+.state-stale .team-status { color: var(--stop-text); }
+.team-figs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.team-fig { display: flex; flex-direction: column; gap: 2px; padding: var(--s2) var(--s3); border-radius: var(--r-md); background: var(--surface-2); }
+.team-fig-label { font-size: 13px; color: var(--text-3); }
+.team-fig b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.team-of { font-size: 13px; font-weight: 500; color: var(--text-3); }
+.team-timer {
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border-radius: var(--r-md); background: var(--success-bg); color: var(--success-text);
+}
+.team-timer[hidden] { display: none; }
+.team-timer-text { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+.team-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.team-back { margin: 0 0 var(--s3); }
+.team-day-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.team-day-title { font-size: 20px; font-weight: 700; text-align: center; }
+.team-day-blank { visibility: hidden; }
+.team-lines { margin-top: var(--s3); border-top: 1px solid var(--line); }
+.team-lines .ta-line { grid-template-columns: 9.5rem minmax(0, 1fr) auto 20px; grid-template-areas: "span text len mark"; padding-left: 8px; }
+.team-lines .ta-break .ta-text { color: var(--text-3); font-weight: 500; }
+.team-lines .ta-blank .ta-text {
+  justify-self: start; padding: 2px 10px; border-radius: 999px;
+  background: var(--warn-bg); color: var(--warn-text); font-size: 14px; font-weight: 600;
+}
+@media (max-width: 899px) {
+  .team-lines .ta-line { grid-template-columns: minmax(0, 1fr) auto 20px; grid-template-areas: "span len mark" "text text text"; padding-left: 0; }
+}
+
 /* The phone Timesheet's sheet: times, words, then Save and Delete. */
 .ts-sheet-form { gap: var(--s3); padding: var(--s2) var(--s1) 0; }
 .ts-sheet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); padding: var(--s4) var(--s1) 0; }
