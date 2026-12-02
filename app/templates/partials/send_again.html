@@ -1,0 +1,7 @@
+{# Send again: a fresh code to the address already given. Waits out the
+   minute between sends (app.js counts it down; the server checks it too).
+   `flow` is "code" (signing in) or "reset" (a new password). #}
+<form method="post" action="{{ url_for('auth.resend_code') }}" class="send-again js-once">
+  <input type="hidden" name="flow" value="{{ flow or 'code' }}">
+  <button type="submit" class="link" data-wait="{{ wait or 0 }}">Send again</button>
+</form>

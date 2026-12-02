@@ -1142,6 +1142,28 @@
     }
   }
 
+  // ------------------------------------------------------------ send again
+  // "Send again" for an emailed code waits out the minute since the last
+  // one: "Send again in 42s", then it can be pressed.
+  function initSendAgain() {
+    document.querySelectorAll("button[data-wait]").forEach(function (button) {
+      var left = parseInt(button.dataset.wait, 10) || 0;
+      if (left <= 0) return;
+      var word = button.textContent;
+      button.disabled = true;
+      (function tick() {
+        if (left <= 0) {
+          button.disabled = false;
+          button.textContent = word;
+          return;
+        }
+        button.textContent = word + " in " + left + "s";
+        left -= 1;
+        setTimeout(tick, 1000);
+      })();
+    });
+  }
+
   // ------------------------------------------------------------ phone lines
   // On a phone the Day's lines are a list. A tap on one opens a sheet to
   // change its times and words, or delete it; Add a line opens it empty
@@ -2400,7 +2422,10 @@
     if (!input) return;
     var size = parseInt(input.dataset.codeBoxes, 10) || 6;
     var form = input.form, sent = "";
-    if (form) form.classList.add("is-auto");
+    // A code with more to fill in after it (a new password) waits for its
+    // button instead of going by itself.
+    var auto = input.dataset.codeAuto !== "off";
+    if (form && auto) form.classList.add("is-auto");
     var wrap = document.createElement("div");
     wrap.className = "code-boxes";
     input.parentNode.insertBefore(wrap, input);
@@ -2435,7 +2460,7 @@
     // A beat to see the last box fill (and turn green), then off it goes --
     // once per code, so a wrong one isn't sent again and again.
     function sendWhenFull() {
-      if (!form || input.value.length !== size || input.value === sent) return;
+      if (!auto || !form || input.value.length !== size || input.value === sent) return;
       sent = input.value;
       setTimeout(function () {
         if (input.value !== sent) return;
@@ -3489,5 +3514,6 @@
     initTimesheetPng();
     initGrowText();
     initTsSheet();
+    initSendAgain();
   });
 })();

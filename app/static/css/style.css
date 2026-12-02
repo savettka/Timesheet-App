@@ -1394,6 +1394,8 @@ textarea.ts-text { min-height: 44px; height: 44px; padding: 9px var(--s4); }
 .auth-brand h1 { font-size: 26px; font-weight: 700; }
 .auth-brand p { margin-top: var(--s2); color: var(--text-2); }
 .auth-alt { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s5); }
+.send-again { margin: 0; }
+.link:disabled { background: var(--surface-2); color: var(--text-3); cursor: default; font-variant-numeric: tabular-nums; }
 .code-input { text-align: center; font-size: 28px !important; font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; }
 
 /* The code as six boxes (app.js): the real box lies unseen over them, its

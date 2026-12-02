@@ -22,6 +22,7 @@
   </form>
   {% if code_login_available %}
   <p class="auth-alt">
+    <a href="{{ url_for('auth.forgot_password') }}" class="link">Forgot password?</a>
     <a href="{{ url_for('auth.request_code') }}" class="link">Email me a sign-in code instead</a>
   </p>
   {% endif %}

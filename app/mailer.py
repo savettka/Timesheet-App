@@ -130,6 +130,18 @@ def send_login_code(to_address, code, minutes):
     return _send(to_address, f"{code} is your STM sign-in code", text, None, "a sign-in code email")
 
 
+def send_reset_code(to_address, code, minutes):
+    """Email a code for choosing a new password. Returns True on success."""
+    text = (
+        f"Your STM password reset code is:\n\n"
+        f"    {code}\n\n"
+        f"It expires in {minutes} minutes and can only be used once.\n\n"
+        f"If you didn't ask to reset your password, you can ignore this email; "
+        f"your password stays as it is.\n"
+    )
+    return _send(to_address, f"{code} is your STM password reset code", text, None, "a password reset email")
+
+
 def send_email(to_address, subject, text, html=None):
     """Email anything else -- the weekly report -- as plain text, with an
     HTML version beside it when given. Returns True on success."""

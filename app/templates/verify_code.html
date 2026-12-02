@@ -21,9 +21,9 @@
     {# Hidden by app.js, which signs in as soon as the sixth digit is in. #}
     <button type="submit" class="btn btn-primary btn-block btn-lg code-submit">Sign in</button>
   </form>
-  <p class="auth-alt">
-    <a href="{{ url_for('auth.request_code') }}" class="link">Send a new code</a>
+  <div class="auth-alt">
+    {% include "partials/send_again.html" with context %}
     <a href="{{ url_for('auth.login') }}" class="link">Use a password</a>
-  </p>
+  </div>
 </div>
 {% endblock %}
