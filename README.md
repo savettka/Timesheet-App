@@ -258,6 +258,7 @@ app/
   __init__.py       Flask app factory
   models.py         User / TimeEntry / BreakSegment / WorkBlock (SQLAlchemy)
   logic.py          All the hour/target/weekly-target math
+  sealed.py         What the database keeps encrypted, with STM_DATA_KEY set
   auth.py           First-run setup + login/logout
   main.py           Home, login/break/logout actions, timesheet, history, calendar, settings routes
   exports.py        The month as an Excel sheet or a PDF (XlsxWriter, ReportLab)
@@ -400,3 +401,40 @@ To send people from this site's own address to your domain, add
 `os.environ['STM_PUBLIC_URL'] = 'https://<your domain>'` too. Pages opened here then
 go on to the same page there (a 302, so unsetting it undoes it). The proxy's own
 visits, form posts, the GitHub webhook and the leave calendar feed stay put.
+
+### Encrypting what's stored
+
+Off by default. With a key set, STM encrypts what's written before it reaches the
+database, so a copy of `instance/stm.db` (or one of its backups) gives away none of it:
+
+- the words on Timesheet lines, the timer's task and a day's notes and leave name;
+- salaries and payslip figures;
+- week templates and the reasons on balance adjustments;
+- email addresses and the leave calendar's secret link.
+
+Dates, clock times, hours, usernames and display names stay readable: the pages ask
+the database for them. Passwords and sign-in codes were never stored, only hashes.
+Profile photos are files, not in the database.
+
+To switch it on:
+
+1. Check the library is there, in a Bash console with the virtualenv on:
+   `python -c "import cryptography; print(cryptography.__version__)"`.
+2. Make a key: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+3. **Keep a copy of the key somewhere that isn't this server.** It is the only way to
+   read what it encrypts. Lose it and those words and figures are gone, in the backups too.
+4. Web tab → WSGI configuration file: add `os.environ['STM_DATA_KEY'] = '<the key>'`
+   with the other `os.environ` lines, save, and press **Reload**.
+
+The first start with the key encrypts everything already there and rebuilds the file,
+so nothing of the old words is left in it. `python -m app.sealed status` (same console)
+says how much is encrypted. Backups made before that day are still readable: delete
+`~/stm-db-backup-auto-*.db` once you've seen the site working, and any copies kept
+elsewhere.
+
+After that STM won't start without the key, or with a different one; the error log says
+which. To go back, run `STM_DATA_KEY='<the key>' python -m app.sealed open` in the
+console, then take the line out of the WSGI file and reload.
+
+What it doesn't cover: anyone who can sign in to the server's account can read the key
+from the WSGI file. It protects a copied database, not the account.

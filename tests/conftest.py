@@ -5,6 +5,7 @@ The app asks for the time with datetime.now() and date.today() in app.main
 and app.logic; the clock fixture stands in for both there.
 """
 import datetime as dt
+import os
 
 import pytest
 from sqlalchemy.pool import StaticPool
@@ -35,6 +36,9 @@ class TestConfig:
     SMTP_PASSWORD = None
     SMTP_USE_SSL = False
     MAIL_FROM = None
+    # Nothing encrypted, unless every test is to run on a sealed database:
+    # STM_TEST_DATA_KEY set to 32 characters or more (app/sealed.py).
+    DATA_KEY = os.environ.get("STM_TEST_DATA_KEY")
 
 
 class Clock:

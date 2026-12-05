@@ -198,7 +198,10 @@ def create_app(config_object="config.Config"):
     db.init_app(app)
     login_manager.init_app(app)
 
+    from app import sealed
     from app.models import User
+
+    sealed.init_app(app)
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -213,6 +216,7 @@ def create_app(config_object="config.Config"):
     with app.app_context():
         db.create_all()
         _run_light_migrations()
+        sealed.settle()
 
     from app import changes
 

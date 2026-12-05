@@ -27,6 +27,11 @@ class Config:
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # The key that task words, notes, pay and email addresses are encrypted
+    # with in the database (app/sealed.py): 32 characters or more. Left
+    # unset, nothing is encrypted. Once set it's the only way to read them.
+    DATA_KEY = os.environ.get("STM_DATA_KEY")
+
     # Send the sign-in cookies only on requests that start on STM itself, so
     # another website can't submit STM's forms -- log someone out, remove a
     # user -- riding on the visitor's signed-in session.

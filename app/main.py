@@ -9,6 +9,7 @@ import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from io import BytesIO
+from itertools import islice
 from types import SimpleNamespace
 
 from flask import (
@@ -24,7 +25,6 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 import config as app_config
@@ -459,13 +459,17 @@ def recent_texts(user_id, day, limit=50):
     """What was written on Timesheet lines in the last 60 days, latest first:
     searched while typing a task (three suggestions show at a time), so a
     task done again is a tap away."""
-    rows = (db.session.query(WorkBlock.text)
+    rows = (db.session.query(WorkBlock.date, WorkBlock.text)
             .filter(WorkBlock.user_id == user_id, WorkBlock.text != "",
-                    WorkBlock.date <= day, WorkBlock.date >= day - timedelta(days=60))
-            .group_by(WorkBlock.text)
-            .order_by(func.max(WorkBlock.date).desc(), func.count(WorkBlock.id).desc())
-            .limit(limit + 1).all())
-    return [text for text, in rows if text.casefold() != "break"][:limit]
+                    WorkBlock.date <= day, WorkBlock.date >= day - timedelta(days=60)).all())
+    # Counted here, not by the database: it can't tell which of the words it
+    # holds encrypted are the same (app/sealed.py).
+    latest, times = {}, defaultdict(int)
+    for written, text in rows:
+        if text.casefold() != "break":
+            latest[text] = max(written, latest.get(text, written))
+            times[text] += 1
+    return sorted(latest, key=lambda text: (latest[text], times[text]), reverse=True)[:limit]
 
 
 # Home's cards, in their usual order, by the names the layout keeps.
@@ -1496,10 +1500,12 @@ def timesheet_all():
                                copied=block.is_copied, minutes=b - a, id=block.id, pick=[pick_line(d, a, b, block)])
 
     if query:
-        found = (WorkBlock.query
-                 .filter(WorkBlock.user_id == current_user.id, WorkBlock.text != "",
-                         func.lower(WorkBlock.text).contains(query.lower(), autoescape=True))
-                 .order_by(WorkBlock.date.desc(), WorkBlock.start_time).limit(300).all())
+        # Read through here, not by the database: it can't search the words
+        # it holds encrypted (app/sealed.py).
+        written = (WorkBlock.query.filter(WorkBlock.user_id == current_user.id, WorkBlock.text != "")
+                   .order_by(WorkBlock.date.desc(), WorkBlock.start_time))
+        wanted = query.lower()
+        found = list(islice((block for block in written if wanted in block.text.lower()), 300))
         by_day = defaultdict(list)
         for block in found:
             if block.text.casefold() != "break":

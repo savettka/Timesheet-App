@@ -4,6 +4,7 @@ from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
+from app.sealed import Sealed, SealedMatch, SealedNumber
 
 DEFAULT_WORKDAYS = "0,1,2,3,4,5"  # Monday .. Saturday (Python weekday(): Mon=0 .. Sun=6)
 
@@ -25,8 +26,9 @@ class User(UserMixin, db.Model):
 
     # Where sign-in codes are sent. Stored lowercased so lookups are
     # case-insensitive; unique so a code request can only ever match one
-    # account.
-    email = db.Column(db.String(200), unique=True, nullable=True, index=True)
+    # account. Sealed so that the same address always looks the same in the
+    # database (app/sealed.py), which is what keeps both of those true.
+    email = db.Column(SealedMatch, unique=True, nullable=True, index=True)
 
     daily_target_hours = db.Column(db.Float, nullable=False, default=8.0)
     weekly_target_hours = db.Column(db.Float, nullable=False, default=48.0)
@@ -44,7 +46,7 @@ class User(UserMixin, db.Model):
 
     # The Timesheet timer, while it runs: what's being worked on and since
     # when. Stopping it (or a Break or Logout) writes the line.
-    timer_text = db.Column(db.String(300), nullable=True)
+    timer_text = db.Column(Sealed, nullable=True)
     timer_start = db.Column(db.DateTime, nullable=True)
 
     # The symbol pay is shown in (Settings -> Pay). None means rupees.
@@ -64,7 +66,7 @@ class User(UserMixin, db.Model):
 
     # The secret in the leave calendar's address (/calendar/leave.ics), for
     # Outlook or Google Calendar to subscribe to. None until one is made.
-    ics_token = db.Column(db.String(64), nullable=True, unique=True)
+    ics_token = db.Column(SealedMatch, nullable=True, unique=True)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -158,12 +160,12 @@ class TimeEntry(db.Model):
     date = db.Column(db.Date, nullable=False)
     login_time = db.Column(db.Time, nullable=True)
     logout_time = db.Column(db.Time, nullable=True)
-    notes = db.Column(db.String(500), nullable=True)
+    notes = db.Column(Sealed, nullable=True)
 
     # When set, replaces the usual weekday-based target for this specific date
     # (e.g. 0 for a day off, half the daily target for a half day).
     target_override = db.Column(db.Float, nullable=True)
-    leave_label = db.Column(db.String(60), nullable=True)
+    leave_label = db.Column(Sealed, nullable=True)
 
     # How the day was classified on the entry form: "half", "full", "custom",
     # or None for an ordinary working day. target_override still holds the
@@ -242,12 +244,12 @@ class WorkBlock(db.Model):
     date = db.Column(db.Date, nullable=False)
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
-    text = db.Column(db.String(MAX_LENGTH), nullable=False)
+    text = db.Column(Sealed, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     # What was copied from the line ("13:00-14:00 Emails"), to post it on
     # another timesheet. It shows as copied only while it still says that,
     # so changing its times or words afterwards takes the mark off.
-    copied = db.Column(db.String(MAX_LENGTH + 20))
+    copied = db.Column(Sealed)
 
     # The only lookup is "this user's lines on this day".
     __table_args__ = (db.Index("ix_work_block_user_date", "user_id", "date"),)
@@ -268,7 +270,7 @@ class Salary(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     starts = db.Column(db.Date, nullable=False)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(SealedNumber, nullable=False)
 
     __table_args__ = (db.UniqueConstraint("user_id", "starts", name="uq_salary_user_starts"),)
 
@@ -302,7 +304,7 @@ class PayRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     month = db.Column(db.Date, nullable=False)
-    paid = db.Column(db.Float, nullable=False)
+    paid = db.Column(SealedNumber, nullable=False)
 
     __table_args__ = (db.UniqueConstraint("user_id", "month", name="uq_pay_record_user_month"),)
 
@@ -317,7 +319,7 @@ class WeekTemplate(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     name = db.Column(db.String(MAX_NAME), nullable=False)
-    lines = db.Column(db.Text, nullable=False, default="[]")
+    lines = db.Column(Sealed, nullable=False, default="[]")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     __table_args__ = (db.UniqueConstraint("user_id", "name", name="uq_week_template_user_name"),)
@@ -373,7 +375,7 @@ class BalanceAdjustment(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     date = db.Column(db.Date, nullable=False)
     hours = db.Column(db.Float, nullable=False)
-    reason = db.Column(db.String(MAX_REASON), nullable=False, default="")
+    reason = db.Column(Sealed, nullable=False, default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -409,6 +411,14 @@ class ReminderLog(db.Model):
     tried_at = db.Column(db.DateTime, nullable=False)
 
     __table_args__ = (db.UniqueConstraint("user_id", "kind", "period", name="uq_reminder_user_kind_period"),)
+
+
+class DataSeal(db.Model):
+    """Says the database is encrypted, and with which key: one row, a known
+    word sealed with it (app/sealed.py). No row, nothing is encrypted."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.Text, nullable=False)
 
 
 class LoginCode(db.Model):

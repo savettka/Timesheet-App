@@ -61,7 +61,7 @@ def test_stop_comes_back_and_writes_the_line(client, logged_in, clock, app, user
     r = client.post("/timer/stop", data={"back": "/boards?view=week"})
     assert r.headers["Location"].endswith("/boards?view=week")
     with app.app_context():
-        line = WorkBlock.query.filter_by(user_id=user_id, text="Bank reconciliation").one()
+        (line,) = [b for b in WorkBlock.query.filter_by(user_id=user_id) if b.text == "Bank reconciliation"]
         assert (line.start_time, line.end_time) == (T(10, 0), T(11, 15))
         assert db.session.get(User, user_id).timer_start is None
 
