@@ -1889,6 +1889,7 @@
     pop.hidden = true;
     document.body.appendChild(pop);
     var field = null, kind = null, month = null, uid = 0, byPointer = false;
+    var justClosed = null;  // the box whose picker this press has just closed
 
     function isTime(el) { return el.matches && el.matches('input[type="time"]'); }
     function isDate(el) { return el.matches && el.matches('input[type="date"]'); }
@@ -2152,12 +2153,23 @@
       }
       if (el && (el.pkSelect || pickable(el))) {
         readyBox(el);
-        if (el.pkSelect && field === el) { close(true); return; }
+        // A second press on a box -- or on its label -- closes its picker
+        // again, on a computer and on a phone alike. A dropdown's button
+        // keeps the focus it already has; a box isn't given any.
+        if (field === el) { close(!!el.pkSelect); return; }
+        if (justClosed === el) { justClosed = null; return; }
         open(el, false);
       }
     });
     document.addEventListener("pointerdown", function (e) {
-      if (field && !pop.contains(e.target) && e.target !== field) close(false);
+      // A press anywhere else closes the picker. If it was on the box's own
+      // label, the click that follows mustn't open it straight back up.
+      if (field && !pop.contains(e.target) && !field.contains(e.target)) {
+        justClosed = field;
+        close(false);
+      } else {
+        justClosed = null;
+      }
       // Pressing a picker's box opens the picker without putting the focus
       // (and the browser's blue highlight) into the box itself.
       var box = e.target.closest && e.target.closest('input[type="time"], input[type="date"], input[data-options]');
