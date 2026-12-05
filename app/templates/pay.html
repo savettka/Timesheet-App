@@ -65,11 +65,12 @@
           </td>
           <td class="c-end">{{ m.total|money }}</td>
           <td class="c-paid">
-            {# The amount reads like the rest of the row; app.js turns it into
-               a box when it's pressed, and back once it's saved. #}
+            {# The amount reads like the rest of the row; pressing it opens
+               the box below the table to type it in (app.js). Without
+               script, the row's own box shows instead. #}
             <div class="paid{{ ' is-empty' if m.paid is none }}">
               <span class="paid-tick" aria-hidden="true">{{ icon('check') }}</span>
-              <button type="button" class="paid-show" aria-label="Paid for {{ month_label }}: {{ m.paid|money if m.paid is not none else 'not added' }}. Change">
+              <button type="button" class="paid-show" aria-haspopup="dialog" aria-label="Paid for {{ month_label }}: {{ m.paid|money if m.paid is not none else 'not added' }}. Change">
                 <span class="paid-add">{{ icon('plus') }}Add amount</span>
                 {#- The pencil on the left, so the amount ends under its heading. #}
                 {{- icon('pencil', 'icon paid-pen') }}
@@ -78,7 +79,7 @@
               <label class="paid-edit">
                 <span class="paid-sym" aria-hidden="true">{{ current_user.pay_symbol }}</span>
                 <input type="text" name="paid_{{ m.key }}" inputmode="decimal" autocomplete="off"
-                       value="{{ '%g'|format(m.paid) if m.paid is not none }}" aria-label="Paid for {{ month_label }}">
+                       value="{{ ('%.2f'|format(m.paid)).rstrip('0').rstrip('.') if m.paid is not none }}" aria-label="Paid for {{ month_label }}">
               </label>
             </div>
           </td>
@@ -104,5 +105,29 @@
     </noscript>
   </form>
 </section>
+
+{# A month's Paid, typed in a box in the middle of the page with the rest
+   greyed behind it; on a phone, a sheet from the bottom. app.js fills in the
+   month and saves through the form above. #}
+<dialog class="cg-dialog pay-pop" id="pay-pop" aria-labelledby="pay-pop-title">
+  <form class="pay-pop-form" id="pay-pop-form" autocomplete="off" novalidate>
+    <div class="pay-pop-head">
+      <h2 class="card-title" id="pay-pop-title">Paid</h2>
+      <p class="pay-pop-sub" id="pay-pop-sub"></p>
+    </div>
+    <label class="pay-pop-box">
+      <span class="pay-pop-word">Paid</span>
+      <span class="pay-pop-sym" aria-hidden="true">{{ current_user.pay_symbol }}</span>
+      <input type="text" id="pay-pop-amount" inputmode="decimal" enterkeyhint="done" autocomplete="off"
+             aria-describedby="pay-pop-error">
+    </label>
+    <p class="pay-pop-error" id="pay-pop-error" role="alert"></p>
+    <div class="pay-pop-acts">
+      <button type="submit" class="btn btn-primary" id="pay-pop-save">{{ icon('check') }}Save</button>
+      <button type="button" class="btn btn-secondary" id="pay-pop-remove" hidden>Remove</button>
+      <button type="button" class="btn btn-ghost" id="pay-pop-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 {% endblock %}

@@ -1725,15 +1725,14 @@ select {
 .pay-table .c-end { font-size: 16px; font-weight: 700; }
 .pay-table .c-paid { width: 172px; }
 
-/* Paid: the amount as text, like the rest of the row, until it's pressed;
-   then a box of the cell's width with the currency fixed inside it. app.js
-   marks the form .is-live -- without script the box simply shows. */
+/* Paid: the amount as text, like the rest of the row; pressing it opens the
+   box further down (.pay-pop) to type it in. app.js marks the form .is-live
+   -- without script each row shows a box of its own instead, the currency
+   fixed inside it. */
 .paid { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .paid-show, .paid-tick { display: none; }
 .pay-form.is-live .paid-show { display: inline-flex; }
 .pay-form.is-live .paid-edit { display: none; }
-.pay-form.is-live .paid.is-editing .paid-show { display: none; }
-.pay-form.is-live .paid.is-editing .paid-edit { display: flex; }
 .paid-show {
   /* Its hover padding hangs out past the cell, so the figure itself ends
      under the heading, level with Month end's and the total's. */
@@ -1760,14 +1759,13 @@ select {
   border: 1.5px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); cursor: text;
 }
 .paid-edit:focus-within { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-ring); }
-.paid.is-bad .paid-edit { border-color: var(--stop); background: var(--error-bg); }
 .paid-sym { color: var(--text-3); font-weight: 600; font-size: 16px; }
 .pay-table .paid-edit input {
   min-height: 37px; padding: 0 var(--s2) 0 4px; border: none; background: transparent;
   font-size: 16px; font-weight: 600; text-align: right;
 }
 .pay-table .paid-edit input:focus { box-shadow: none; }
-.paid.is-saved:not(.is-editing) .paid-tick { display: inline-flex; color: var(--go); }
+.paid.is-saved .paid-tick { display: inline-flex; color: var(--go); }
 .paid-tick .icon { width: 17px; height: 17px; }
 .pay-diff {
   display: inline-block; min-width: 72px; padding: 4px 11px; border-radius: 999px;
@@ -1780,6 +1778,34 @@ select {
 .pay-table tfoot tr { border-top: 2px solid var(--line); }
 .pay-table tfoot .c-paid { font-weight: 650; }
 .pay-save { display: flex; justify-content: flex-end; padding: var(--s3) 0 var(--s4); }
+
+/* A month's Paid, typed in: a box in the middle of the page with the rest
+   greyed behind it (the Calendar's box, .cg-dialog). "Paid" and the currency
+   sit inside the box with the figure; the buttons share one row. A press on
+   the grey closes it, so the padding is the form's, not the box's. */
+.pay-pop { width: min(420px, calc(100vw - 32px)); padding: 0; }
+.pay-pop-form { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); }
+.pay-pop-head .card-title { margin: 0; }
+.pay-pop-sub { margin: 2px 0 0; font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.pay-pop-box {
+  display: flex; align-items: center; gap: var(--s2); min-height: 56px; padding: 0 var(--s4);
+  border: 1.5px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); cursor: text;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.pay-pop-box:hover { border-color: var(--text-2); }
+.pay-pop-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 4px var(--focus-ring); }
+.pay-pop-box.is-bad { border-color: var(--stop); background: var(--error-bg); }
+.pay-pop-word { flex: none; font-size: 14px; font-weight: 600; color: var(--text-3); }
+.pay-pop-sym { flex: none; margin-left: var(--s2); font-size: 20px; font-weight: 600; color: var(--text-3); }
+.pay-pop-box input {
+  flex: 1; min-width: 0; min-height: 52px; padding: 0; border: none; background: transparent;
+  font-size: 22px; font-weight: 700;
+}
+.pay-pop-box input:focus { box-shadow: none; }
+.pay-pop-error { margin: calc(var(--s2) * -1) 0 0; font-size: 14px; color: var(--error-text); }
+.pay-pop-error:empty { display: none; }
+.pay-pop-acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2); }  /* two or three, the same width */
+.pay-pop-acts .btn { width: 100%; padding-left: var(--s2); padding-right: var(--s2); }
 
 @media (max-width: 899px) {
   .pay-hero { padding: var(--s1) var(--s1) var(--s5); }
@@ -1810,6 +1836,14 @@ select {
   .pay-table .paid-edit input { text-align: left; }
   .pay-table .c-diff { grid-area: diff; align-self: center; }
   .pay-table tfoot .c-paid { padding-right: 0; }
+
+  /* On a phone the box is a sheet from the bottom, like the others. */
+  .pay-pop {
+    inset: auto 0 0 0; width: 100%; max-width: none; margin: 0;
+    border-radius: 20px 20px 0 0; border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pay-pop-form { padding: var(--s5) max(var(--s4), env(safe-area-inset-right)) var(--s5) max(var(--s4), env(safe-area-inset-left)); }
 }
 
 /* ==========================================================================
@@ -2070,14 +2104,14 @@ select {
   .rp-fill { transform-origin: bottom; animation: stm-grow-y .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
   .kb-card.is-dropped { animation: stm-drop-in .34s var(--ease-out); }
   .pay-table tbody tr { animation: stm-slide-in .5s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-  .paid.is-saved:not(.is-editing) .paid-tick { animation: stm-pill-in .3s var(--ease-out); }
+  .paid.is-saved .paid-tick { animation: stm-pill-in .3s var(--ease-out); }
   .pf-pop[open] { animation: stm-drop-in .3s var(--ease-out); }
   .cp[open] { animation: stm-drop-in .25s var(--ease-out); }
   .pf-sec[open] > .pf-form { animation: stm-drop-in .3s var(--ease-out); }
   .ts-line, .kb-card, .wb-card, .ta-line { transition: background-color .3s ease, box-shadow .3s ease, transform .16s var(--ease-out); }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
-  .pf-pop[open] { animation: stm-sheet-in .4s var(--ease-out); }
+  .pf-pop[open], .pay-pop[open] { animation: stm-sheet-in .4s var(--ease-out); }
 }
 /* Where pages can't slide across (older browsers), the parts still slide in. */
 @keyframes stm-page-in { from { transform: translateX(100%); } }

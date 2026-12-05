@@ -401,29 +401,31 @@
 
   // ------------------------------------------------------------------ pay
   // The Pay page's Paid amounts read as text, like the rest of the row.
-  // Pressing one turns it into a box (the currency fixed inside); a moment
-  // after typing stops, on Enter, or when the box is left, it saves, and it
-  // reads as text again with a tick. Esc puts back what it said before. The
-  // server answers with each month's difference and the totals worked out
-  // again, and the status says when it last saved. One save at a time;
-  // anything typed meanwhile goes in the next, and leaving the page sends
-  // what's waiting.
-  function initPayAutosave() {
+  // Pressing one opens a box in the middle of the page, the rest greyed
+  // behind it (on a phone, a sheet from the bottom), to type the amount in.
+  // Save or Enter sends it; Remove takes a saved amount away; Cancel, Esc
+  // or a press outside the box leaves it as it was. The server answers with
+  // each month's difference and the totals worked out again: the row then
+  // shows the amount with a tick, and the status says when it was saved.
+  // Something that isn't a number keeps the box open, marked, to put right.
+  function initPay() {
     var form = document.querySelector(".pay-form");
-    if (!form || !window.fetch || !window.FormData) return;
+    var pop = document.getElementById("pay-pop");
+    if (!form || !pop || !pop.showModal || !window.fetch || !window.FormData) return;
     var status = document.getElementById("pay-status");
-    var timer = null, busy = false, again = false, retry = null, touched = {};
+    var amount = document.getElementById("pay-pop-amount");
+    var box = pop.querySelector(".pay-pop-box");
+    var error = document.getElementById("pay-pop-error");
+    var remove = document.getElementById("pay-pop-remove");
+    var saveButton = document.getElementById("pay-pop-save");
+    var open = null;  // the row's .paid being typed in
+    var busy = false, downOutside = false;
     form.classList.add("is-live");
 
     function say(text, state) {
       if (!status) return;
       status.textContent = text;
       status.setAttribute("data-state", state);
-    }
-    function body() {
-      var data = new FormData(form);
-      data.set("autosave", "1");
-      return data;
     }
     function pill(el, view) {
       if (!el) return;
@@ -432,26 +434,23 @@
     }
     function boxOf(paid) { return paid.querySelector("input"); }
     function keyOf(paid) { return boxOf(paid).name.slice(5); }
+    function wrong(words) {
+      box.classList.toggle("is-bad", !!words);
+      amount.setAttribute("aria-invalid", words ? "true" : "false");
+      error.textContent = words;
+    }
 
-    function apply(res, sent) {
+    function apply(res) {
       Object.keys(res.rows || {}).forEach(function (key) {
         var row = form.querySelector('tr[data-month="' + key + '"]');
         if (!row) return;
         var view = res.rows[key], paid = row.querySelector(".paid");
         pill(row.querySelector(".pay-diff"), view);
-        if (!paid) return;
-        var input = boxOf(paid);
-        input.setAttribute("aria-invalid", view.bad ? "true" : "false");
-        paid.classList.toggle("is-bad", !!view.bad);
-        if (view.bad) {
-          paid.classList.add("is-editing");  // back to the box, to put right
-          return;
-        }
+        if (!paid || view.bad) return;
         paid.querySelector(".paid-amount").textContent = view.paid;
         paid.classList.toggle("is-empty", !view.paid);
-        var label = input.getAttribute("aria-label");
+        var label = boxOf(paid).getAttribute("aria-label");
         paid.querySelector(".paid-show").setAttribute("aria-label", label + ": " + (view.paid || "not added") + ". Change");
-        if (sent[key] && document.activeElement !== input) paid.classList.add("is-saved");
       });
       if (res.totals) {
         pill(document.getElementById("pay-total-diff"), res.totals);
@@ -459,87 +458,85 @@
         if (total) total.textContent = res.totals.paid;
       }
     }
-    function save() {
-      clearTimeout(timer);
-      clearTimeout(retry);
-      timer = null;
-      if (busy) { again = true; return; }
+
+    function show(paid) {
+      var row = paid.closest("tr"), input = boxOf(paid);
+      open = paid;
+      document.getElementById("pay-pop-title").textContent = row.querySelector(".pay-m").textContent;
+      document.getElementById("pay-pop-sub").textContent = "Month end " + row.querySelector(".c-end").textContent.trim();
+      amount.value = input.value;
+      amount.setAttribute("aria-label", input.getAttribute("aria-label"));
+      remove.hidden = !input.value;
+      wrong("");
+      paid.classList.remove("is-saved");
+      pop.showModal();
+      amount.focus();
+      amount.select();
+    }
+
+    // The amount goes into the row's own box and the whole form is sent, as
+    // it always was; if it can't be saved the row's box goes back to what
+    // it held.
+    function send(value) {
+      if (busy || !open) return;
+      var paid = open, input = boxOf(paid), was = input.value, key = keyOf(paid);
+      if (value === was) { pop.close(); return; }
+      input.value = value;
       busy = true;
-      var sent = touched;
-      touched = {};
-      say("Saving\u2026", "saving");
+      saveButton.disabled = remove.disabled = true;
+      say("Saving…", "saving");
+      var data = new FormData(form);
+      data.set("autosave", "1");
       fetch(window.location.pathname, {
-        method: "POST", body: body(), credentials: "same-origin",
+        method: "POST", body: data, credentials: "same-origin",
         headers: { Accept: "application/json" }
       }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       }).then(function (res) {
-        apply(res, sent);
-        if (res.ok) say("Saved \u00b7 " + res.saved_at, "saved");
-        else say("Type amounts as numbers, like 23848", "error");
+        apply(res);
+        if (res.rows && res.rows[key] && res.rows[key].bad) {
+          input.value = was;
+          say("", "");
+          wrong("Type the amount as a number, like 23848");
+          amount.focus();
+          amount.select();
+          return;
+        }
+        say("Saved · " + res.saved_at, "saved");
+        paid.classList.add("is-saved");
+        pop.close();
       }).catch(function () {
-        Object.keys(sent).forEach(function (key) { touched[key] = true; });
-        say("Couldn't save \u2014 trying again", "error");
-        retry = setTimeout(save, 4000);
+        input.value = was;
+        say("", "");
+        wrong("Couldn't save. Try again.");
       }).then(function () {
         busy = false;
-        if (again) { again = false; save(); }
+        saveButton.disabled = remove.disabled = false;
       });
     }
 
-    function edit(paid) {
-      var input = boxOf(paid);
-      paid.dataset.was = input.value;
-      paid.classList.remove("is-saved");
-      paid.classList.add("is-editing");
-      input.focus();
-      input.select();
-    }
-    function done(paid) {
-      if (paid.classList.contains("is-bad")) return;  // stays a box until it's a number
-      paid.classList.remove("is-editing");
-    }
-
     form.addEventListener("click", function (e) {
-      var show = e.target.closest(".paid-show");
-      if (show) edit(show.closest(".paid"));
+      var button = e.target.closest(".paid-show");
+      if (button) show(button.closest(".paid"));
     });
-    form.addEventListener("input", function (e) {
-      if (!e.target.matches("input")) return;
-      touched[keyOf(e.target.closest(".paid"))] = true;
-      say("Editing\u2026", "editing");
-      clearTimeout(timer);
-      timer = setTimeout(save, AUTOSAVE_PAUSE_MS);
+    document.getElementById("pay-pop-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      send(amount.value.trim());
     });
-    form.addEventListener("focusout", function (e) {
-      if (!e.target.matches("input")) return;
-      var paid = e.target.closest(".paid");
-      if (timer) save();
-      done(paid);
+    remove.addEventListener("click", function () { send(""); });
+    document.getElementById("pay-pop-cancel").addEventListener("click", function () { pop.close(); });
+    amount.addEventListener("input", function () { if (box.classList.contains("is-bad")) wrong(""); });
+    // A press on the grey closes it -- but not a drag that began in the box
+    // (selecting the figure) and ended outside.
+    pop.addEventListener("mousedown", function (e) { downOutside = e.target === pop; });
+    pop.addEventListener("click", function (e) {
+      if (e.target === pop && downOutside) pop.close();
     });
-    form.addEventListener("keydown", function (e) {
-      if (!e.target.matches("input")) return;
-      var paid = e.target.closest(".paid");
-      if (e.key === "Enter") {
-        e.preventDefault();
-        e.target.blur();
-        if (!paid.classList.contains("is-editing")) paid.querySelector(".paid-show").focus();
-      } else if (e.key === "Escape" && paid.dataset.was !== undefined) {
-        e.preventDefault();
-        if (e.target.value !== paid.dataset.was) {
-          e.target.value = paid.dataset.was;
-          touched[keyOf(paid)] = true;
-          timer = timer || -1;  // put back on the way out
-        }
-        paid.classList.remove("is-bad");
-        e.target.blur();
-        paid.querySelector(".paid-show").focus();
-      }
-    });
-    form.addEventListener("submit", function (e) { e.preventDefault(); save(); });
-    window.addEventListener("pagehide", function () {
-      if (timer && navigator.sendBeacon) navigator.sendBeacon(window.location.pathname, body());
+    pop.addEventListener("close", function () {
+      var paid = open;
+      open = null;
+      if (paid) paid.querySelector(".paid-show").focus();
     });
   }
 
@@ -3565,7 +3562,7 @@
     initAvatarPicker();
     initProfilePop();
     initMoreSheet();
-    initPayAutosave();
+    initPay();
     initDayType();
     initTimesheetCopy();
     initTimesheetFollow();

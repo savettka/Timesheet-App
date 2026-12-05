@@ -3183,9 +3183,10 @@ def pay_tone(gap):
 @login_required
 def pay():
     """Each month's salary with its overtime paid at the month's hourly
-    rate, beside what the payslip really said. The Paid boxes save as
-    they're typed in (autosave=1, answered in JSON with the differences and
-    totals worked out again); without script, the form posts as usual."""
+    rate, beside what the payslip really said. A Paid amount is typed in a
+    box of its own and sent with the rest (autosave=1, answered in JSON with
+    the differences and totals worked out again); without script, the form
+    posts as usual."""
     user = current_user
     if request.method == "POST":
         records = {r.month: r for r in user.pay_records}
