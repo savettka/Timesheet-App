@@ -15,8 +15,8 @@ to the server.
 With STM_PUBLIC_URL set too, a page opened at the server's own address
 sends the browser on to the same page there, for now (302) so it's undone by
 unsetting it. Not sent on: the proxy's own visits, anything but GET and
-HEAD, the GitHub webhook, and the leave calendar feed that calendar apps
-already subscribe to.
+HEAD, the GitHub webhook, the leave calendar feed that calendar apps
+already subscribe to, and the lines another program reads (/api/export/).
 """
 import hmac
 import ipaddress
@@ -26,7 +26,7 @@ from urllib.parse import quote
 from werkzeug.utils import redirect
 
 HOST = re.compile(r"[A-Za-z0-9.-]{1,253}(:\d{1,5})?\Z")
-STAYS = ("/deploy/", "/calendar/leave.ics")
+STAYS = ("/deploy/", "/calendar/leave.ics", "/api/export/")
 
 
 class FromProxy:

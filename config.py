@@ -65,6 +65,12 @@ class Config:
     # address go on there. Left unset, they stay.
     PUBLIC_URL = os.environ.get("STM_PUBLIC_URL")
 
+    # One account's saved Timesheet lines for another program to read
+    # (/api/export/lines): the token it must send, and the username whose
+    # lines it gets. Left unset, the address doesn't exist.
+    EXPORT_TOKEN = os.environ.get("STM_EXPORT_TOKEN")
+    EXPORT_USER = os.environ.get("STM_EXPORT_USER")
+
     # Who to email for an account, shown on the landing page. Left unset,
     # the page says STM is free and leaves the address out.
     CONTACT_EMAIL = os.environ.get("STM_CONTACT_EMAIL")

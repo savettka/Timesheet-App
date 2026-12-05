@@ -27,6 +27,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
+import config as app_config
 from app import db
 from app import logic
 from app import changes
@@ -982,6 +983,60 @@ def api_team():
         "week": m.week_text, "target": m.target_text,
         "timer": {"text": m.timer.text, "elapsed": m.timer.elapsed} if m.timer else None,
     } for m in team_members(datetime.now())])
+
+
+EXPORT_MAX_DAYS = 400
+
+
+@main_bp.route("/api/export/lines")
+def api_export_lines():
+    """One account's saved Timesheet lines from a date on, for another
+    program to read: STM_EXPORT_USER's, to whoever sends STM_EXPORT_TOKEN.
+    The whole list each time, so a line that's gone is simply not in it.
+
+    Times are minutes from the midnight that starts the line's day, in this
+    server's timezone; past 1440 is the morning after, on an overnight shift.
+    Breaks and deleted lines are left out.
+    """
+    token = current_app.config.get("EXPORT_TOKEN") or ""
+    username = current_app.config.get("EXPORT_USER") or ""
+    if not token or not username:
+        abort(404)
+    sent = request.headers.get("Authorization", "")
+    given = sent[7:].strip() if sent[:7].lower() == "bearer " else ""
+    if not given or not secrets.compare_digest(given.encode(), token.encode()):
+        abort(404)
+    user = User.query.filter_by(username=username).first()
+    if user is None:
+        abort(404)
+    now = datetime.now()
+    today = now.date()
+    try:
+        first = datetime.strptime(request.args.get("from", ""), "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify(error="from must be a date, YYYY-MM-DD"), 400
+    if first < today - timedelta(days=EXPORT_MAX_DAYS):
+        return jsonify(error=f"from can be {EXPORT_MAX_DAYS} days back at most"), 400
+
+    blocks = (WorkBlock.query.filter(WorkBlock.user_id == user.id, WorkBlock.date >= first)
+              .order_by(WorkBlock.date, WorkBlock.id).all())
+    days = {b.date for b in blocks}
+    entries = {}
+    if days:
+        entries = {e.date: e for e in TimeEntry.query.filter(
+            TimeEntry.user_id == user.id, TimeEntry.date >= first, TimeEntry.date <= max(days))}
+    lines = []
+    for block in blocks:
+        text = (block.text or "").strip()
+        if not text or text.casefold() == logic.TIMESHEET_BREAK:
+            continue
+        start, end = logic.block_span(block, entries.get(block.date), block.date, now)
+        if end <= start:
+            continue
+        lines.append({"id": block.id, "date": block.date.isoformat(), "start": start, "end": end, "text": text})
+    answer = jsonify(zone=app_config.TIMEZONE, lines=lines)
+    answer.headers["Cache-Control"] = "no-store"
+    return answer
 
 
 @main_bp.route("/team/<int:user_id>", endpoint="team_day")
