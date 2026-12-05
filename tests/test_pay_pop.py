@@ -111,6 +111,13 @@ def test_what_the_box_sends_and_gets_back(app, client, user_id, two_months):
         assert [r.month for r in PayRecord.query.filter_by(user_id=user_id)] == [OCT]
 
 
+def test_saved_is_said_in_words_with_no_dot(app, client, two_months):
+    with open(os.path.join(app.static_folder, "css", "style.css"), encoding="utf-8") as f:
+        styles = f.read()
+    assert not re.search(r"\.pay-status[^{]*::(before|after)", styles)
+    assert '<span class="pay-status" id="pay-status" role="status" aria-live="polite"></span>' in pay_page(client)
+
+
 def test_the_script_and_styles_are_the_box_not_the_row(app):
     with open(os.path.join(app.static_folder, "js", "app.js"), encoding="utf-8") as f:
         script = f.read()

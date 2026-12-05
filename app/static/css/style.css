@@ -1706,7 +1706,6 @@ select {
 .pay-list-head .card-title { margin: 0; margin-right: auto; }
 .pay-status { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pay-status:empty { display: none; }
-.pay-status[data-state="saved"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--go); }
 .pay-status[data-state="error"] { color: var(--error-text); }
 
 .pay-table { font-size: 15px; font-variant-numeric: tabular-nums; }
