@@ -64,3 +64,14 @@ def test_a_forgotten_logout(app, client, user_id, clock):
     html, title, sub = card(client)
     assert title == "No logout on Thu 12 Nov" and sub == "In at 9:00 AM"
     assert "didn't log out" not in html
+
+
+def test_the_timesheets_saved_chip_has_no_dot_either(app, client):
+    """It says how saving is going in words, and by its own colour."""
+    page = client.get("/timesheet").get_data(as_text=True)
+    chip = re.search(r'<p class="ts-autosave".*?</p>', page, re.S).group(0)
+    assert chip == ('<p class="ts-autosave" id="ts-autosave" role="status" hidden>'
+                    '<span class="ts-autosave-text">All changes saved</span></p>')
+    with open(app.static_folder + "/css/style.css", encoding="utf-8") as f:
+        styles = f.read()
+    assert "ts-autosave-dot" not in styles and '.ts-autosave[data-state="saved"]' in styles
