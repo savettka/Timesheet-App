@@ -301,6 +301,34 @@ def test_what_is_sealed_is_counted(plain_file):
     assert after["sealed"] == len(SEALED) and after["plain"] == 0 and after["marked"] is True
 
 
+def test_a_running_site_stops_once_the_database_is_opened_under_it(sealed_app, sealed_client):
+    """Still holding the key, it would go on writing sealed words into a
+    database that no longer is."""
+    assert sealed_client.get("/dashboard").status_code == 200
+    with sealed_app.app_context():
+        sealed.open_all()
+    assert sealed_client.get("/dashboard").status_code == 503
+    assert sealed_client.post("/timer/start", data={"text": "Bank rec"}).status_code == 503
+    with sealed_app.app_context():
+        assert db.session.get(User, sealed_client.user_id).timer_text is None
+        assert raw("SELECT count(*) FROM work_block") == [0]
+
+
+def test_a_running_site_stops_once_the_database_is_sealed_under_it(plain_file):
+    path, user_id = plain_file
+    running = started(path)
+    client = running.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user_id)
+        session["_fresh"] = True
+    assert client.get("/dashboard").status_code == 200
+    with running.app_context():
+        db.session.remove()
+    closed(started(path, KEY))
+    assert client.get("/dashboard").status_code == 503
+    closed(running)
+
+
 def test_it_can_all_be_opened_again(plain_file):
     path, user_id = plain_file
     application = started(path, KEY)

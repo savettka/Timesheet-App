@@ -434,7 +434,10 @@ elsewhere.
 
 After that STM won't start without the key, or with a different one; the error log says
 which. To go back, run `STM_DATA_KEY='<the key>' python -m app.sealed open` in the
-console, then take the line out of the WSGI file and reload.
+console. The site then answers 503 (so nothing is written half-way) until you take the
+line out of the WSGI file and reload. To change the key, do the same but put the new
+key in the line instead: the reload encrypts everything with it. Backups made under the
+old key still open with the old key, so delete them too.
 
 What it doesn't cover: anyone who can sign in to the server's account can read the key
 from the WSGI file. It protects a copied database, not the account.

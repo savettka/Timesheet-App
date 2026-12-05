@@ -27,7 +27,10 @@ From a Bash console (in the app's folder, with its virtualenv's Python):
 
     python -m app.sealed status     how much is sealed, how much isn't
     python -m app.sealed open       decrypt everything again (needs the key
-                                    in STM_DATA_KEY); then take the key out
+                                    in STM_DATA_KEY)
+
+After open, the running site answers 503 until it's restarted with the key
+taken out (to stay unencrypted) or with a new one (to change the key).
 """
 import base64
 import os
@@ -223,6 +226,16 @@ def settle():
         _prove(key, mark)
 
 
+def still_settled():
+    """Whether the database is still as this app started on it: sealed if
+    it has a key, not sealed if it has none. Opening it from a console (or
+    sealing it from another start) under a running site changes that, and
+    the site would then write words sealed into a database that isn't, or
+    plain into one that is. Asked before every request, so it stops instead."""
+    marked = db.session.execute(sa.text("SELECT 1 FROM data_seal LIMIT 1")).first() is not None
+    return marked == (box() is not None)
+
+
 def _prove(key, mark):
     try:
         right = key.open(mark) == PROOF
@@ -276,7 +289,8 @@ def _console(action):
         from app import create_app
 
         with create_app().app_context():
-            print(f"Opened {open_all()} values. Take STM_DATA_KEY out of the settings before the next start.")
+            print(f"Opened {open_all()} values. The site is stopped until it's restarted: take STM_DATA_KEY out "
+                  "of the settings first, or put a new key there.")
         return 0
     if action == "status":
         # Not the whole app: a sealed database won't start without its key,

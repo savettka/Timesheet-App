@@ -222,6 +222,13 @@ def create_app(config_object="config.Config"):
 
     changes.install()
 
+    @app.before_request
+    def same_database_as_at_start():
+        from flask import abort, request
+
+        if request.endpoint != "static" and not sealed.still_settled():
+            abort(503, "The database's encryption was changed while STM was running. Restart STM.")
+
     @app.errorhandler(413)
     def too_large(_error):
         # Without this, an oversized photo returns a bare browser error page.
