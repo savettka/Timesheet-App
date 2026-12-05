@@ -144,7 +144,7 @@ This mirrors the logic in the original spreadsheet:
   month's overtime pay and the salary at month end, Calendar adds the month's overtime
   pay to its top line, and the **Pay** page leads with this month's salary so far, then
   lists every month with an overall total and what the payslip really said -- press the
-  amount (or **Add amount**) and type it in the box that opens in the middle of the page,
+  amount (or **Add**) and type it in the box that opens in the middle of the page,
   the rest greyed behind it -- with the difference from STM's estimate beside it. An estimate, not
   a payslip: an employer's own rules can land a few hundred either way.
 - **Weekly email** — 15 minutes after you log out on the week's last workday (Saturday), STM

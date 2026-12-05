@@ -53,7 +53,22 @@ def test_every_amount_opens_it(client, two_months):
     assert page.count('class="paid-show" aria-haspopup="dialog"') == 2
     assert "Paid for October 2026: ₹25,156. Change" in page
     assert "Paid for November 2026: not added. Change" in page
-    assert page.count('<div class="paid is-empty">') == 1  # November: "Add amount"
+    assert page.count('<div class="paid is-empty">') == 1  # November: "+ Add"
+    assert "Add</span>" in page and "Add amount" not in page
+
+
+def test_a_month_with_no_amount_says_add_plainly(app):
+    """Grey words with a plus, no filled pill; and the amount isn't left
+    with a ring round it once the box closes after a press of the mouse."""
+    with open(os.path.join(app.static_folder, "css", "style.css"), encoding="utf-8") as f:
+        styles = f.read()
+    with open(os.path.join(app.static_folder, "js", "app.js"), encoding="utf-8") as f:
+        script = f.read()
+    rule = re.search(r"\.paid-add \{([^}]*)\}", styles).group(1)
+    assert "background" not in rule and "border" not in rule and "color: var(--text-2)" in rule
+    assert ".paid.is-empty .paid-show" not in styles  # the same shape and hover as a month with an amount
+    assert "byKeys = e.detail === 0" in script
+    assert re.search(r"if \(byKeys\) button\.focus\(\);\s*else button\.blur\(\);", script)
 
 
 def test_no_box_without_a_month_to_fill_in(client):

@@ -419,7 +419,7 @@
     var remove = document.getElementById("pay-pop-remove");
     var saveButton = document.getElementById("pay-pop-save");
     var open = null;  // the row's .paid being typed in
-    var busy = false, downOutside = false;
+    var busy = false, downOutside = false, byKeys = false;
     form.classList.add("is-live");
 
     function say(text, state) {
@@ -518,7 +518,9 @@
 
     form.addEventListener("click", function (e) {
       var button = e.target.closest(".paid-show");
-      if (button) show(button.closest(".paid"));
+      if (!button) return;
+      byKeys = e.detail === 0;  // Enter or Space, not a press of the mouse or a finger
+      show(button.closest(".paid"));
     });
     document.getElementById("pay-pop-form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -536,7 +538,12 @@
     pop.addEventListener("close", function () {
       var paid = open;
       open = null;
-      if (paid) paid.querySelector(".paid-show").focus();
+      if (!paid) return;
+      // Opened from the keyboard, the amount is where the keys carry on
+      // from. After a press of the mouse it isn't left with a ring round it.
+      var button = paid.querySelector(".paid-show");
+      if (byKeys) button.focus();
+      else button.blur();
     });
   }
 

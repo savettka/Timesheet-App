@@ -1743,16 +1743,14 @@ select {
 }
 .paid-show:hover { background: var(--surface-2); }
 .paid-show:active { transform: scale(0.97); }
+@media (pointer: coarse) { .paid-show { min-height: 44px; } }
 .paid-pen { width: 15px; height: 15px; color: var(--text-3); visibility: hidden; }
 .paid-show:hover .paid-pen, .paid-show:focus-visible .paid-pen { visibility: visible; }
-.paid-add {
-  display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 8px; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent-text); font-size: 14px; font-weight: 600;
-}
+/* No amount yet: "+ Add" in grey, as plain as the figures around it, ending
+   under the heading like them. It takes the same grey behind it on hover. */
+.paid-add { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: 15px; font-weight: 600; }
 .paid-add .icon { width: 15px; height: 15px; }
-.paid.is-empty .paid-show { padding: 0; margin-right: 0; }
-.paid.is-empty .paid-show:hover { background: transparent; }
-.paid.is-empty .paid-show:hover .paid-add { background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent)); }
+.paid-show:hover .paid-add, .paid-show:focus-visible .paid-add { color: var(--text); }
 .paid.is-empty .paid-amount, .paid.is-empty .paid-pen, .paid:not(.is-empty) .paid-add { display: none; }
 .paid-edit {
   align-items: center; width: 100%; min-height: 40px; padding-left: 10px;
