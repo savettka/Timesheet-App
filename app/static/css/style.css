@@ -783,7 +783,7 @@ a.topbar-status.is-stale:hover { color: var(--text); }
 /* Overtime by the week: a weekday's hours banked (grey), the week's result
    as a soft pill on the day it settles. */
 .cal-bal.is-banked, .c-bal.is-banked { color: var(--text-3); }
-.week-tag { display: inline-block; margin-right: 4px; padding: 1px 7px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.week-tag { display: inline-block; margin-right: 4px; padding: 1px 7px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 700; vertical-align: 1px; }
 .c-week.is-ahead .week-tag { background: var(--success-bg); color: var(--success-text); }
 .c-week.is-behind .week-tag { background: var(--error-bg); color: var(--error-text); }
 .cal-bal.is-week { padding: 1px 6px; border-radius: 99px; font-weight: 700; }
@@ -896,6 +896,7 @@ a.ds-day:active { transform: scale(0.97); }
 .day-head { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s4); }
 .day-jump { display: flex; align-items: center; gap: var(--s2); margin: 0; }
 .day-jump input[type="date"] { min-height: 40px; width: auto; padding: 0 var(--s3); font-size: 15px; }
+@media (pointer: coarse) { .day-jump input[type="date"] { min-height: 44px; } }
 @media (max-width: 520px) {
   /* Too narrow for the hours: a dot marks a day worked instead. */
   .ds { gap: 2px; }
@@ -1490,6 +1491,9 @@ textarea.ts-text { min-height: 44px; height: 44px; padding: 9px var(--s4); }
   }
   .days th, .days td { padding: 0; }
   .days .c-day { grid-area: day; white-space: normal; font-size: 16px; }
+  /* A day's tag ("Not logged"), when it wraps under the date, starts level
+     with it and keeps a little room. */
+  .days th.c-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .days .c-bal { grid-area: bal; font-size: 17px; }
   .days .c-in { grid-area: in; }
   .days .c-out { grid-area: out; }
@@ -1550,7 +1554,7 @@ textarea.ts-text { min-height: 44px; height: 44px; padding: 9px var(--s4); }
   }
   .break-row-input .remove-break {
     grid-column: 1 / -1; justify-self: end;
-    width: auto; min-height: 40px; height: 40px; padding: 0 var(--s3);
+    width: auto; min-height: 44px; height: 44px; padding: 0 var(--s3);
     background: transparent; border-color: transparent; color: var(--stop-text);
   }
   .remove-text { display: inline; }
@@ -2213,7 +2217,7 @@ select {
   transition: background-color .15s ease;
 }
 .hm-month:hover { background: var(--accent-soft); color: var(--accent-text); }
-@media (pointer: coarse) { .hm-month { min-height: 40px; } }
+@media (pointer: coarse) { .hm-month { min-height: 44px; } }
 .hm-names {
   grid-row: 2; display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; align-items: center;
   font-size: 13px; line-height: 1; color: var(--text-3);
@@ -2563,6 +2567,11 @@ body { overflow-x: clip; }
   .seg a { flex: 1 1 0; justify-content: center; min-height: 44px; padding: 0 6px; font-size: min(14px, 3.75vw); white-space: nowrap; }
   .month-nav { gap: 8px; margin-bottom: 12px; }
   .month-nav .btn-icon { width: 44px; height: 44px; min-height: 44px; }
+  /* The line under a switch or a month's arrows (Reports' dates, "Jump to
+     today") keeps the same 12px as everything else, not pulled up to 4px. */
+  .rp-period, .month-jump { margin-top: 0; }
+  /* Calendar's overtime chip, on a line of its own: room above it. */
+  .cal-summary .cal-pay { margin-top: 6px; }
   .month-title { min-width: 0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .badge, .days .badge, .wb-status { font-size: 13px; }
   .day-chip-name, .day-chip-hours { font-size: 13px; }
@@ -2738,7 +2747,6 @@ button.tab-link { border: 0; background: transparent; font: inherit; font-size: 
 .lp { display: block; }
 .lp:focus { outline: none; }
 .lp-muted { color: var(--text-3); }
-.lp-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--go); flex: none; }
 
 .lp-top {
   position: sticky; top: 0; z-index: 20;
