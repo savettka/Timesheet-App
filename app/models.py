@@ -196,6 +196,9 @@ class TimeEntry(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    # Lazy for one day (the day editor's change history relies on it). Pages
+    # that read many days load them with main.with_breaks(), all the breaks
+    # in one more query rather than one query a day.
     breaks = db.relationship(
         "BreakSegment",
         backref="entry",

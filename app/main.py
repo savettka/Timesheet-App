@@ -25,7 +25,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 import config as app_config
 from app import db
@@ -63,12 +63,19 @@ def work_day(user_id, now):
     return logic.work_day(get_open_entry(user_id), now)
 
 
+def with_breaks(query):
+    """Days with their breaks: all of them in one more query. Left to load
+    a day at a time, a month's or a year's days (Pay, History, Reports)
+    cost a query each as their hours are worked out."""
+    return query.options(selectinload(TimeEntry.breaks))
+
+
 def get_entries_for_range(user_id, start_date, end_date):
-    entries = TimeEntry.query.filter(
+    entries = with_breaks(TimeEntry.query.filter(
         TimeEntry.user_id == user_id,
         TimeEntry.date >= start_date,
         TimeEntry.date <= end_date,
-    ).all()
+    )).all()
     return {e.date: e for e in entries}
 
 
@@ -440,8 +447,8 @@ def days_to_fill(user_id, now, today, days=7):
     finished line of a worked day with no words yet -- newest first. today
     is the day being worked (work_day)."""
     first = today - timedelta(days=days - 1)
-    entries = TimeEntry.query.filter(TimeEntry.user_id == user_id, TimeEntry.date >= first,
-                                     TimeEntry.date <= today, TimeEntry.login_time.isnot(None)).all()
+    entries = with_breaks(TimeEntry.query.filter(TimeEntry.user_id == user_id, TimeEntry.date >= first,
+                                                 TimeEntry.date <= today, TimeEntry.login_time.isnot(None))).all()
     blocks = defaultdict(list)
     for b in WorkBlock.query.filter(WorkBlock.user_id == user_id, WorkBlock.date >= first, WorkBlock.date <= today):
         blocks[b.date].append(b)
@@ -1027,8 +1034,8 @@ def api_export_lines():
     days = {b.date for b in blocks}
     entries = {}
     if days:
-        entries = {e.date: e for e in TimeEntry.query.filter(
-            TimeEntry.user_id == user.id, TimeEntry.date >= first, TimeEntry.date <= max(days))}
+        entries = {e.date: e for e in with_breaks(TimeEntry.query.filter(
+            TimeEntry.user_id == user.id, TimeEntry.date >= first, TimeEntry.date <= max(days)))}
     lines = []
     for block in blocks:
         text = (block.text or "").strip()
@@ -2142,8 +2149,8 @@ def calendar_columns(user_id, days, now):
     """Each day's Timesheet lines as blocks for the time grid, and the hours
     the grid runs over (whole hours, at least 1 PM to 10 PM)."""
     today = work_day(user_id, now)
-    entries = {e.date: e for e in TimeEntry.query.filter(
-        TimeEntry.user_id == user_id, TimeEntry.date >= days[0], TimeEntry.date <= days[-1])}
+    entries = {e.date: e for e in with_breaks(TimeEntry.query.filter(
+        TimeEntry.user_id == user_id, TimeEntry.date >= days[0], TimeEntry.date <= days[-1]))}
     saved = defaultdict(list)
     for b in WorkBlock.query.filter(WorkBlock.user_id == user_id, WorkBlock.date >= days[0],
                                     WorkBlock.date <= days[-1]):

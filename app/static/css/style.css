@@ -2081,26 +2081,28 @@ select {
   ::view-transition-old(stm-page), ::view-transition-new(stm-page) { mix-blend-mode: normal; height: 100%; object-fit: none; object-position: top; }
   ::view-transition-old(root), ::view-transition-new(root),
   ::view-transition-old(stm-topbar), ::view-transition-new(stm-topbar) { animation: none; }
-  ::view-transition-old(stm-page) { animation: stm-page-out .38s var(--ease-out) both; }
-  ::view-transition-new(stm-page) { animation: stm-page-in .38s var(--ease-out) both; }
+  /* Quick, so a page never feels slow to arrive: about half a second, all
+     told, from a tap to everything in place. */
+  ::view-transition-old(stm-page) { animation: stm-page-out .26s var(--ease-out) both; }
+  ::view-transition-new(stm-page) { animation: stm-page-in .26s var(--ease-out) both; }
   :root[data-slide="back"]::view-transition-old(stm-page) { animation-name: stm-page-out-back; }
   :root[data-slide="back"]::view-transition-new(stm-page) { animation-name: stm-page-in-back; }
 
   /* Each part, one after another (app.js numbers them --i). */
   .content > section, .content > .dash-grid > *, .content > div > .card, .rp-stat, .ts-line, .kb-col, .kb-card,
   .wb-col, .ta-day, .tw tbody tr, .cg-col, .ds-day, .fill-day, .timer-again-row form, .rp-tasks li, .days tbody tr {
-    animation: stm-slide-in .5s var(--ease-out) backwards;
-    animation-delay: calc(var(--i, 0) * 40ms);
+    animation: stm-slide-in .32s var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 25ms);
   }
   .flash { animation: stm-slide-down .42s var(--ease-out) both; }
   .cg-dialog[open] { animation: stm-sheet-up .36s var(--ease-out); }
   .nav-link[aria-current="page"], .tab-link[aria-current="page"] .icon, .seg a[aria-current="page"] {
     animation: stm-pill-in .4s var(--ease-out) backwards;
   }
-  .progress-fill, .wb-bar span, .rp-task-bar span { transform-origin: left; animation: stm-grow-x .8s var(--ease-out) both; }
-  .rp-fill { transform-origin: bottom; animation: stm-grow-y .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+  .progress-fill, .wb-bar span, .rp-task-bar span { transform-origin: left; animation: stm-grow-x .5s var(--ease-out) both; }
+  .rp-fill { transform-origin: bottom; animation: stm-grow-y .45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
   .kb-card.is-dropped { animation: stm-drop-in .34s var(--ease-out); }
-  .pay-table tbody tr { animation: stm-slide-in .5s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+  .pay-table tbody tr { animation: stm-slide-in .32s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
   .paid.is-saved .paid-tick { animation: stm-pill-in .3s var(--ease-out); }
   .pf-pop[open] { animation: stm-drop-in .3s var(--ease-out); }
   .cp[open] { animation: stm-drop-in .25s var(--ease-out); }

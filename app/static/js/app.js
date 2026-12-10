@@ -1295,7 +1295,7 @@
     groups.forEach(function (group) {
       var n = 0;
       [].forEach.call(group.children, function (child) {
-        child.style.setProperty("--i", Math.min(n, 12));
+        child.style.setProperty("--i", Math.min(n, 8));
         n += 1;
       });
     });
