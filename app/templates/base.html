@@ -70,6 +70,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block head_extra %}{% endblock %}
+  {% if current_user.is_authenticated %}
+  {# Chrome and Edge fetch a page while the pointer rests on its link, so it
+     opens at once on the click. Never a link that changes something (sign
+     out, the /q punch shortcuts) or a download. stm-made lets app.js load a
+     page again when it was fetched ahead but opened much later. #}
+  <meta name="stm-made" content="{{ made_ms }}">
+  <script type="speculationrules">
+  {"prefetch": [{
+    "where": {"and": [
+      {"href_matches": "/*"},
+      {"not": {"href_matches": [
+        {"pathname": "/logout"}, {"pathname": "/q"}, {"pathname": "/login*"},
+        {"pathname": "/setup*"}, {"pathname": "/deploy/*"}, {"pathname": "/static/*"},
+        {"pathname": "/api/*"}, {"pathname": "/calendar/leave.ics"},
+        {"pathname": "/reports/lines.csv"}, {"pathname": "/reports/weekly-email"},
+        {"pathname": "/history/*/export.*"}
+      ]}},
+      {"not": {"selector_matches": "[download], [target], [data-no-prefetch]"}}
+    ]},
+    "eagerness": "moderate"
+  }]}
+  </script>
+  {% endif %}
 </head>
 <body{% if current_user.is_authenticated %} data-reminders-url="{{ url_for('main.api_reminders') }}"{% endif %}>
   <a class="skip-link" href="#main">Skip to main content</a>

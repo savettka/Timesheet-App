@@ -264,8 +264,10 @@ def create_app(config_object="config.Config"):
 
     @app.context_processor
     def inject_globals():
+        import time
         from datetime import date
 
-        return {"today": date.today()}
+        # made_ms: when this page was made, for base.html's stm-made.
+        return {"today": date.today(), "made_ms": int(time.time() * 1000)}
 
     return app

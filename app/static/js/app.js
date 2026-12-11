@@ -23,6 +23,48 @@
     return h + "h " + String(m).padStart(2, "0") + "m";
   }
 
+  // ---------------------------------------------------------------- reads
+  // Every JSON read from the server goes through readJSON(url, fresh):
+  // - two asks for the same address at once share one request;
+  // - an answer younger than `fresh` milliseconds is given again unasked;
+  // - a lost connection or a server error is tried once more, a moment later.
+  // It gives the parsed answer, or null when the server says no. Answers are
+  // kept in this page only: nothing is stored once the page is left.
+  var READS = {}, READ_RETRY_MS = 800;
+
+  function readJSON(url, fresh) {
+    var known = READS[url];
+    if (known && known.wait) return known.wait;
+    if (known && fresh && known.at && Date.now() - known.at < fresh) {
+      return Promise.resolve(known.data);
+    }
+    var entry = READS[url] = { wait: null, at: known ? known.at : 0, data: known ? known.data : null };
+
+    function later(tries) {
+      return new Promise(function (go) { setTimeout(go, READ_RETRY_MS); })
+        .then(function () { return ask(tries - 1); });
+    }
+    function ask(tries) {
+      return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (r) {
+          if (r.status >= 500 && tries) return later(tries);
+          return r.ok ? r.json() : null;
+        }, function (err) {
+          if (!tries) throw err;
+          return later(tries);
+        });
+    }
+    entry.wait = ask(1).then(function (data) {
+      entry.wait = null;
+      if (data !== null) { entry.at = Date.now(); entry.data = data; }
+      return data;
+    }, function (err) {
+      entry.wait = null;
+      throw err;
+    });
+    return entry.wait;
+  }
+
   // ---------------------------------------------------------------- theme
   function currentTheme() {
     var set = document.documentElement.getAttribute("data-theme");
@@ -277,8 +319,7 @@
     }
 
     function refresh() {
-      fetch(window.STM_STATUS_URL, { headers: { Accept: "application/json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      readJSON(window.STM_STATUS_URL)
         .then(function (data) {
           if (!data) return;
           // Logged in, out or on a break somewhere else -- another device or
@@ -1173,8 +1214,7 @@
       });
     }
     function refresh() {
-      fetch(grid.dataset.teamUrl, { credentials: "same-origin", headers: { Accept: "application/json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      readJSON(grid.dataset.teamUrl)
         .then(function (data) {
           if (!data) return;
           since = Date.now();
@@ -1819,8 +1859,7 @@
     }
     function ask() {
       asked = Date.now();
-      fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      readJSON(url)
         .then(function (data) {
           if (!data) return;
           clearTimeout(due);
@@ -3093,6 +3132,8 @@
     var here = window.location.pathname + window.location.search;
     var data = null, items = [], active = 0, spoken = null;
     var longHint = input.placeholder;
+    // Short, so a line saved since the pointer passed over Search still shows.
+    var PALETTE_URL = "/api/palette", PALETTE_FRESH_MS = 10000;
 
     var pages = [].map.call(document.querySelectorAll(".side-nav a.nav-link"), function (a) {
       return { label: a.textContent.trim(), url: a.getAttribute("href") };
@@ -3222,10 +3263,14 @@
       render();
       dialog.showModal();
       input.focus();
-      fetch("/api/palette", { credentials: "same-origin", headers: { Accept: "application/json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      readJSON(PALETTE_URL, PALETTE_FRESH_MS)
         .then(function (got) { if (got) { data = got; if (dialog.open) render(); } })
         .catch(function () { /* the pages are still there */ });
+    }
+    // A pointer resting on Search, or the focus reaching it, asks ahead, so
+    // the list is usually there by the time it opens.
+    function warm() {
+      readJSON(PALETTE_URL, PALETTE_FRESH_MS).catch(function () { /* asked again on opening */ });
     }
 
     input.addEventListener("input", render);
@@ -3237,7 +3282,11 @@
       else if (e.key === "Enter") { e.preventDefault(); choose(active); }
     });
     dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
-    document.querySelectorAll(".cp-open").forEach(function (b) { b.addEventListener("click", open); });
+    document.querySelectorAll(".cp-open").forEach(function (b) {
+      b.addEventListener("click", open);
+      b.addEventListener("pointerenter", warm);
+      b.addEventListener("focus", warm);
+    });
     document.addEventListener("keydown", function (e) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
@@ -3473,8 +3522,7 @@
     var shown = { state: bar.dataset.state, timer: text ? text.textContent : "" };
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState !== "visible") return;
-      fetch("/api/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      readJSON("/api/status")
         .then(function (now) {
           if (!now) return;
           var state = now.day_state === "ready" ? "out" : now.day_state;
@@ -3546,7 +3594,31 @@
     window.addEventListener("pageshow", function (e) { if (e.persisted) hide(); });
   }
 
+  // ------------------------------------------------------------ fast pages
+  // A page fetched ahead of its click (base.html's speculation rules) but
+  // opened long after shows old figures, so it's loaded again once.
+  var PREFETCH_STALE_MS = 60000;
+
+  function staleFromPrefetch() {
+    var made = document.querySelector('meta[name="stm-made"]');
+    var nav = window.performance && performance.getEntriesByType
+      ? performance.getEntriesByType("navigation")[0] : null;
+    if (!made || !nav || nav.deliveryType !== "navigational-prefetch") return false;
+    return Date.now() - Number(made.content) > PREFETCH_STALE_MS;
+  }
+
+  // The service worker (/sw.js) keeps STM's own files -- stylesheet, script,
+  // pictures -- on this device. Pages and data always come from the server.
+  function initFileStore() {
+    if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () { /* files come from the server */ });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    if (staleFromPrefetch()) { window.location.reload(); return; }
+    initFileStore();
     initTheme();
     initMenuToggle();
     initFlashes();

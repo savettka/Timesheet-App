@@ -2513,6 +2513,18 @@ def deploy_github():
     return jsonify(ok=ok, status=status, message=message), 200 if ok else (409 if status in ("busy", "stopped") else 500)
 
 
+@main_bp.route("/sw.js")
+def service_worker():
+    """The service worker, from the site's root so it covers every page.
+
+    It keeps only versioned files under /static/ (see static/sw.js). no-cache
+    makes the browser check for a new one on every visit.
+    """
+    answer = send_file(os.path.join(current_app.static_folder, "sw.js"), mimetype="text/javascript", max_age=0)
+    answer.headers["Cache-Control"] = "no-cache"
+    return answer
+
+
 @main_bp.route("/calendar/leave.ics")
 def leave_ics():
     """Leave days and holidays as a calendar to subscribe to -- no sign-in,
