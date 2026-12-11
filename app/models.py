@@ -399,6 +399,16 @@ class EntryChange(db.Model):
     __table_args__ = (db.Index("ix_entry_change_user_date", "user_id", "entry_date"),)
 
 
+class ChatPunch(db.Model):
+    """A chat message already turned into a punch (or looked at and left),
+    so the same message sent twice -- a flow retrying -- counts once."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    message_id = db.Column(db.String(64), nullable=False, unique=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    at = db.Column(db.DateTime, nullable=False)
+
+
 class ReminderLog(db.Model):
     """What went out (or was tried) for a period, so it goes only once: the
     weekly report for the week starting on period, say. status is

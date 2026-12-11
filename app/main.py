@@ -36,8 +36,8 @@ from app import holidays
 from app import mailer
 from app import reminders
 from app import weekly_report
-from app.models import (BalanceAdjustment, BreakSegment, Goal, Holiday, HoursPlan, PayRecord, Salary, TimeEntry, User,
-                        WeekTemplate, WorkBlock)
+from app.models import (BalanceAdjustment, BreakSegment, ChatPunch, Goal, Holiday, HoursPlan, PayRecord, Salary,
+                        TimeEntry, User, WeekTemplate, WorkBlock)
 
 main_bp = Blueprint("main", __name__)
 
@@ -1452,6 +1452,160 @@ def punch_out():
         "success",
     )
     return redirect(url_for("main.dashboard"))
+
+
+# ------------------------------------------------------- punches from a chat
+
+# What a message must say, once lower-cased with its punctuation gone, to
+# count as each punch. Anything else is left alone.
+CHAT_WORDS = {
+    "in": {"login", "log in", "logged in", "logging in"},
+    "break": {"break", "on break"},
+    "back": {"back", "im back", "back from break"},
+    "out": {"logout", "log out", "logged out", "logging out"},
+}
+# A message older than this (a flow catching up much later) isn't punched:
+# the day has moved on by then.
+CHAT_MAX_AGE = timedelta(hours=6)
+# Teams and this server's clocks can differ by a little.
+CHAT_CLOCK_SLACK = timedelta(minutes=5)
+
+
+def chat_word(text):
+    """The punch a message asks for -- "in", "break", "back" or "out" -- or
+    None. "Logged in!" and "LOGIN" count; "logged in late today" doesn't."""
+    plain = "".join(c for c in (text or "").casefold() if c.isalnum() or c.isspace())
+    plain = " ".join(plain.split())
+    return next((word for word, said in CHAT_WORDS.items() if plain in said), None)
+
+
+def chat_time(at):
+    """A chat message's time (ISO 8601, as Teams gives it: UTC with a Z) as
+    this server's local time, the way every punch is kept. None if it isn't
+    a time with its zone."""
+    try:
+        when = datetime.fromisoformat(str(at).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        return None
+    return when.astimezone().replace(tzinfo=None, microsecond=0)
+
+
+def chat_punch(user, word, when, now):
+    """Punch `user` in, onto a break, back or out at `when`, as the Home
+    buttons do. Returns (done, what happened in words)."""
+    entry = get_open_entry(user.id)
+    at = logic.fmt_time(when.time())
+
+    if word == "in":
+        if entry:
+            return False, "Already logged in."
+        entry = TimeEntry.query.filter_by(user_id=user.id, date=when.date()).first()
+        if entry is None or entry.login_time is None:
+            entry = last_night_shift(user.id, when) or entry
+        if entry is not None and entry.login_time is not None and entry.logout_time is not None:
+            logout_dt = logic.place_on_shift(entry.date, entry.logout_time, logic.shift_login_dt(entry))
+            if when < logout_dt:
+                return False, f"Logged out at {logic.fmt_time(entry.logout_time)}, after this message."
+            if (when - logout_dt) >= timedelta(minutes=1):
+                entry.breaks.append(BreakSegment(break_start=entry.logout_time, break_end=when.time()))
+                fit_line_to_break(entry, entry.logout_time)
+            entry.logout_time = None
+            return True, f"Logged in again at {at}."
+        if entry is not None:
+            entry.login_time = when.time()
+            entry.logout_time = None
+        else:
+            db.session.add(TimeEntry(user_id=user.id, date=when.date(), login_time=when.time()))
+        return True, f"Logged in at {at}."
+
+    if entry is None:
+        return False, "Not logged in."
+    open_break = entry.open_break()
+    shift_dt = logic.place_on_shift(entry.date, when.time(), logic.shift_login_dt(entry))
+
+    if word == "break":
+        if open_break:
+            return False, "Already on a break."
+        if logic.is_stale_shift(entry, now):
+            return False, f"No logout on {entry.date.strftime('%a %d %b')}."
+        if shift_dt < logic.last_mark_dt(entry, now):
+            return False, "Earlier than the last punch."
+        stop_timer(user, entry, shift_dt)
+        fit_line_to_break(entry, when.time())
+        entry.breaks.append(BreakSegment(break_start=when.time()))
+        return True, f"Break at {at}."
+
+    if word == "back":
+        if not open_break:
+            return False, "Not on a break."
+        start_dt = logic.place_on_shift(entry.date, open_break.break_start, logic.shift_login_dt(entry))
+        if shift_dt < start_dt:
+            return False, "Earlier than the break."
+        open_break.break_end = when.time()
+        return True, f"Back at {at}."
+
+    # "out". A break left running ends at the logout: it was never "back".
+    if shift_dt < logic.last_mark_dt(entry, now):
+        return False, "Earlier than the last punch."
+    if (shift_dt - logic.shift_login_dt(entry)).total_seconds() / 3600.0 > logic.MAX_LIVE_SHIFT_HOURS:
+        return False, f"No logout on {entry.date.strftime('%a %d %b')}."
+    if open_break:
+        open_break.break_end = when.time()
+    stop_timer(user, entry, shift_dt)
+    entry.logout_time = when.time()
+    return True, f"Logged out at {at}."
+
+
+@main_bp.route("/api/punch/teams", methods=["POST"])
+def api_punch_teams():
+    """A chat message from a flow (Power Automate, say) watching a team's
+    login/logout chat: {"id", "name", "text", "at"}. The sender is matched
+    to the account with that display name; "login", "break", "back" or
+    "logout" punches them at the message's own time. Each message id counts
+    once. There only with STM_TEAMS_TOKEN set, to whoever sends it."""
+    token = current_app.config.get("TEAMS_TOKEN") or ""
+    sent = request.headers.get("Authorization", "")
+    given = sent[7:].strip() if sent[:7].lower() == "bearer " else ""
+    if not token or not given or not secrets.compare_digest(given.encode(), token.encode()):
+        abort(404)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Send JSON: id, name, text and at."), 400
+    message_id = str(data.get("id") or "").strip()[:64]
+    name = " ".join(str(data.get("name") or "").split()).casefold()
+    when = chat_time(data.get("at"))
+    if not message_id or not name or when is None:
+        return jsonify(error="id, name and at are needed; at with its zone."), 400
+
+    word = chat_word(data.get("text"))
+    if word is None:
+        return jsonify(done=False, said="Not a punch.")
+    # Display names are few and plain: matched here rather than in SQL, the
+    # same way whatever their case or spacing.
+    matches = [u for u in User.query.all() if " ".join((u.display_name or "").split()).casefold() == name]
+    if len(matches) != 1:
+        return jsonify(error="No one here goes by that name." if not matches
+                       else "More than one account goes by that name."), 422
+    user = matches[0]
+
+    if ChatPunch.query.filter_by(message_id=message_id).first():
+        return jsonify(done=False, said="Already done.")
+    now = datetime.now()
+    if when > now + CHAT_CLOCK_SLACK:
+        return jsonify(done=False, said="That message is from the future.")
+    when = min(when, now)
+    if when < now - CHAT_MAX_AGE:
+        done, said = False, "Too old to punch."
+    else:
+        done, said = chat_punch(user, word, when, now)
+    db.session.add(ChatPunch(message_id=message_id, user_id=user.id, at=when))
+    db.session.commit()
+    answer = jsonify(done=done, said=said)
+    answer.headers["Cache-Control"] = "no-store"
+    return answer
 
 
 # ------------------------------------------------------- week and reports

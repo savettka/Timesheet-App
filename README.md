@@ -252,6 +252,31 @@ How the codes are kept safe:
 - the same response whether or not the address has an account, so the form can't be used
   to discover who is registered
 
+## Punch from a chat (optional)
+
+If your team says "login", "break", "back" and "logout" in a chat, a flow (Power
+Automate, for a Teams chat) can punch each person in STM from those messages.
+
+1. Set `STM_TEAMS_TOKEN` on the server to a long random value. Without it the address
+   doesn't exist.
+2. In the flow, for each new message in the chat, `POST` to `/api/punch/teams` with the
+   header `Authorization: Bearer <token>` and a JSON body:
+   `{"id": message id, "name": sender's name, "text": the message, "at": its time}`.
+   `at` is ISO 8601 with its zone, as Teams gives it (`2026-12-11T12:38:46Z`).
+
+The sender is matched to the account whose display name is the same (case and spacing
+aside). These words count, with punctuation ignored:
+
+- login, log in, logged in, logging in
+- break, on break
+- back, I'm back, back from break
+- logout, log out, logged out, logging out
+
+Anything else is left alone. The punch uses the message's own time, so a flow running a
+minute late changes nothing. Each message id counts once, so a retried run can't punch
+twice. A logout during a break ends the break there. Messages more than 6 hours old are
+not punched.
+
 ## Project structure
 
 ```

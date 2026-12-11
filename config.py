@@ -76,6 +76,10 @@ class Config:
     EXPORT_TOKEN = os.environ.get("STM_EXPORT_TOKEN")
     EXPORT_USER = os.environ.get("STM_EXPORT_USER")
 
+    # Punches from a chat (/api/punch/teams): the token a flow must send with
+    # each message. Left unset, the address doesn't exist.
+    TEAMS_TOKEN = os.environ.get("STM_TEAMS_TOKEN")
+
     # Who to email for an account, shown on the landing page. Left unset,
     # the page says STM is free and leaves the address out.
     CONTACT_EMAIL = os.environ.get("STM_CONTACT_EMAIL")
