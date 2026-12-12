@@ -1127,9 +1127,24 @@ a.ds-day:active { transform: scale(0.97); }
 .cg-now::before { content: ""; position: absolute; left: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--stop); }
 .cg-view-week .cg-len { display: none; }
 .cg-week-total { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 0; }
+/* Each day's hours under its column, held at the foot of the screen while the day scrolls. */
+.cg-foot {
+  display: grid; grid-template-columns: var(--times) repeat(var(--cols), minmax(0, 1fr)); gap: 0 6px;
+  position: sticky; bottom: 0; z-index: 5; margin-top: var(--s2); padding: var(--s2) 0;
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.cg-foot-label { align-self: center; font-size: 13px; font-weight: 600; color: var(--text-3); text-align: right; padding-right: 8px; }
+.cg-foot-day {
+  display: grid; place-items: center; min-height: 40px; border-radius: var(--r-md);
+  font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text);
+}
+.cg-foot-day.is-today { background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+@media (max-width: 899px) { .cg-foot { position: static; } }  /* the phone bar sits at the foot */
 @media (max-width: 720px) {
   .cg { --times: 40px; }
   .cg-head { top: 64px; }
+  .cg-foot-label { padding-right: 4px; }
+  .cg-foot-day { font-size: 13px; }
   .cg-view-week .cg-block { padding: 2px 3px; }
   .cg-view-week .cg-text, .cg-view-week .cg-time { display: none; }  /* a week on a phone: colours only; a tap opens the line */
   .cg-times span { font-size: 13px; right: 4px; }

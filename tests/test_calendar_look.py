@@ -62,3 +62,15 @@ def test_the_week_total_sits_in_the_corner(client, day):
     total = re.search(r'<span class="cg-gutter cg-week-total">(.*?)</span></span>', week, re.S).group(1)
     assert "Week" in total and "2h00" in total
     assert "cg-week-total" not in client.get("/calendar/day/2026-11-11").get_data(as_text=True)
+
+
+def test_each_days_hours_sit_under_the_grid(client, day):
+    week = client.get("/calendar/week/2026-11-11").get_data(as_text=True)
+    foot = re.search(r'<div class="cg-foot">(.*?)</div>', week, re.S).group(1)
+    assert "Hours" in foot
+    days = re.findall(r'<span class="cg-foot-day[^"]*">([^<]*)</span>', foot)
+    assert days == ["–", "–", "2h", "–", "–", "–", "–"]
+    assert week.index('class="cg-body"') < week.index('class="cg-foot"')
+    assert "position: sticky; bottom: 0" in CSS and "@media (max-width: 899px) { .cg-foot { position: static; } }" in CSS
+    one = client.get("/calendar/day/2026-11-11").get_data(as_text=True)
+    assert re.findall(r'<span class="cg-foot-day[^"]*">([^<]*)</span>', one) == ["2h"]

@@ -2372,7 +2372,7 @@ def calendar_grid(view, date_str):
         day_url=url_for("main.calendar_day", date_str=day.isoformat()),
         week_url=url_for("main.calendar_week", date_str=day.isoformat()),
         month_url=url_for("main.calendar", year=day.year, month=day.month),
-        today=today, fmt_hours_compact=logic.fmt_hours_compact,
+        today=today, fmt_hours_compact=logic.fmt_hours_compact, fmt_duration=logic.fmt_duration,
         recent=recent_texts(current_user.id, today),
     )
 

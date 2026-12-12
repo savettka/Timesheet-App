@@ -73,6 +73,12 @@
       </div>
       {% endfor %}
     </div>
+    <div class="cg-foot">
+      <span class="cg-gutter cg-foot-label">Hours</span>
+      {% for col in columns %}
+      <span class="cg-foot-day{{ ' is-today' if col.is_today }}">{{ fmt_duration(col.worked) if col.worked else '–' }}</span>
+      {% endfor %}
+    </div>
   </div>
   <p class="visually-hidden" id="cg-keys">Up and Down move the line by the zoom step; with Shift, its end.</p>
   <p class="visually-hidden" id="cg-status" aria-live="polite"></p>
