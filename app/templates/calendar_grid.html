@@ -31,7 +31,9 @@
   <div class="cg cg-view-{{ view }}" style="--from: {{ grid_from }}; --span: {{ grid_to - grid_from }}; --cols: {{ columns|length }}"
        data-from="{{ grid_from }}" data-to="{{ grid_to }}">
     <div class="cg-head">
-      <span class="cg-gutter" aria-hidden="true"></span>
+      {% if view == 'week' %}
+      <span class="cg-gutter cg-week-total"><span class="cg-day-name">Week</span><span class="cg-day-hours">{{ fmt_hours_compact(columns|sum(attribute='worked')) }}</span></span>
+      {% else %}<span class="cg-gutter" aria-hidden="true"></span>{% endif %}
       {% for col in columns %}
       <a class="cg-day{{ ' is-today' if col.is_today }}" href="{{ url_for('main.timesheet', date_str=col.date.isoformat()) }}"
          {%- if col.is_today %} aria-current="date"{% endif %}>
@@ -56,8 +58,8 @@
            data-a="{{ b.start }}" data-b="{{ b.end }}"{% if b.copy %} data-copy="{{ b.copy }}"{% endif %}
            aria-label="{{ b.span }}, {{ b.text or 'nothing written yet' }}"
            {%- if b.id and b.kind != 'break' %} aria-describedby="cg-keys"{% endif %}>
+          <span class="cg-time">{{ b.span }}<span class="cg-len"> · {{ b.length }}</span></span>
           <span class="cg-text">{{ b.text or 'Empty' }}</span>
-          <span class="cg-time">{{ b.span }} · {{ b.length }}</span>
           {% if b.id and b.kind != 'break' %}
           <span class="cg-grip cg-grip-start" aria-hidden="true"></span><span class="cg-grip cg-grip-end" aria-hidden="true"></span>
           {% endif %}
