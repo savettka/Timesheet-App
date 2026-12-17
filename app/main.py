@@ -4,6 +4,7 @@ import io
 import json
 import math
 import os
+import re
 import secrets
 import uuid
 from collections import defaultdict
@@ -1479,12 +1480,39 @@ def chat_word(text):
     return next((word for word, said in CHAT_WORDS.items() if plain in said), None)
 
 
+CHAT_STAMP = re.compile(
+    r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?(?:[.,](\d+))?\s*(Z|[+-]\d{2}:?\d{2})?",
+    re.IGNORECASE)
+
+
+def chat_stamp(at):
+    """A chat message's ISO 8601 time written the one way Python 3.10's
+    fromisoformat reads: seconds, six digits of fraction, a +hh:mm zone.
+    Teams drops a fraction's trailing zeros (".490" comes as ".49"), which
+    3.10 refuses. None if it isn't a time with its zone."""
+    found = CHAT_STAMP.fullmatch(str(at or "").strip())
+    if not found:
+        return None
+    day, minute, second, fraction, zone = found.groups()
+    if not zone:
+        return None
+    if zone.upper() == "Z":
+        zone = "+00:00"
+    elif ":" not in zone:
+        zone = zone[:3] + ":" + zone[3:]
+    fraction = (fraction or "")[:6].ljust(6, "0")
+    return f"{day}T{minute}{second or ':00'}.{fraction}{zone}"
+
+
 def chat_time(at):
     """A chat message's time (ISO 8601, as Teams gives it: UTC with a Z) as
     this server's local time, the way every punch is kept. None if it isn't
     a time with its zone."""
+    stamp = chat_stamp(at)
+    if stamp is None:
+        return None
     try:
-        when = datetime.fromisoformat(str(at).strip().replace("Z", "+00:00"))
+        when = datetime.fromisoformat(stamp)
     except ValueError:
         return None
     if when.tzinfo is None:

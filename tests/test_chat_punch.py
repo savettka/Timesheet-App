@@ -202,3 +202,46 @@ def test_bad_bodies(anon):
     assert anon.post(URL, json={"id": "1", "name": "Test User", "text": "login"}, headers=KEY).status_code == 400
     no_zone = {"id": "1", "name": "Test User", "text": "login", "at": "2026-11-12T13:00:00"}
     assert anon.post(URL, json=no_zone, headers=KEY).status_code == 400
+
+
+# The live server runs Python 3.10, whose fromisoformat takes only "Z"-less
+# times with 3 or 6 digits of fraction. Teams drops trailing zeros, so a
+# logout at 17:36:15.490 came as "17:36:15.49Z" and was refused (400).
+# chat_stamp must hand fromisoformat only that one strict shape.
+STRICT = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}[+-]\d{2}:\d{2}"
+
+
+@pytest.mark.parametrize("at, stamp", [
+    ("2026-12-16T17:36:15.49Z", "2026-12-16T17:36:15.490000+00:00"),
+    ("2026-12-16T17:36:15.4Z", "2026-12-16T17:36:15.400000+00:00"),
+    ("2026-12-16T17:36:15.123Z", "2026-12-16T17:36:15.123000+00:00"),
+    ("2026-12-16T17:36:15.1234567Z", "2026-12-16T17:36:15.123456+00:00"),
+    ("2026-12-16T17:36:15Z", "2026-12-16T17:36:15.000000+00:00"),
+    ("2026-12-16T17:36Z", "2026-12-16T17:36:00.000000+00:00"),
+    ("2026-12-16t17:36:15.49z", "2026-12-16T17:36:15.490000+00:00"),
+    ("2026-12-16 23:06:15.49+05:30", "2026-12-16T23:06:15.490000+05:30"),
+    ("2026-12-16T23:06:15+0530", "2026-12-16T23:06:15.000000+05:30"),
+])
+def test_teams_times_are_written_the_way_python_3_10_reads(at, stamp):
+    import re
+    assert main.chat_stamp(at) == stamp
+    assert re.fullmatch(STRICT, stamp)
+
+
+@pytest.mark.parametrize("at", [None, "", "yesterday", "2026-12-16T17:36:15", "2026-12-16", "17:36:15Z"])
+def test_not_a_time_with_its_zone(at):
+    assert main.chat_stamp(at) is None
+    assert main.chat_time(at) is None
+
+
+def test_a_logout_whose_fraction_lost_its_zero_is_punched(app, user_id, anon, clock):
+    clock.set(2026, 11, 12, 13, 0)
+    say(anon, "login", 2026, 11, 12, 13, 0)
+    clock.set(2026, 11, 12, 22, 31)
+    local = dt.datetime(2026, 11, 12, 22, 30).astimezone(dt.timezone.utc)
+    body = {"id": "teams-49", "name": "Test User", "text": "logged out",
+            "at": local.strftime("%Y-%m-%dT%H:%M:%S") + ".49Z"}
+    answer = anon.post(URL, json=body, headers=KEY)
+    assert answer.status_code == 200
+    assert answer.get_json() == {"done": True, "said": "Logged out at 10:30 PM."}
+    assert day(app, user_id)[1] == dt.time(22, 30)
