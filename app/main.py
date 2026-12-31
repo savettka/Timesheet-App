@@ -1460,7 +1460,7 @@ def punch_out():
 # What a message must say, once lower-cased with its punctuation gone, to
 # count as each punch. Anything else is left alone.
 CHAT_WORDS = {
-    "in": {"login", "log in", "logged in", "logging in"},
+    "in": {"login", "logi", "log in", "logged in", "logging in"},
     "break": {"break", "on break"},
     "back": {"back", "im back", "back from break"},
     "out": {"logout", "log out", "logged out", "logging out"},

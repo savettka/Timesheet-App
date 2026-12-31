@@ -79,6 +79,7 @@ def test_the_message_time_counts_not_when_it_arrives(app, user_id, anon, clock):
 
 @pytest.mark.parametrize("text, word", [
     ("login", "in"), ("Log in", "in"), ("LOGGED IN!", "in"), ("logging in", "in"),
+    ("logi", "in"), ("Logi", "in"),
     ("break", "break"), ("on break", "break"),
     ("back", "back"), ("I'm back", "back"), ("I’m back", "back"),
     ("logout", "out"), ("log out", "out"), ("logged out", "out"),

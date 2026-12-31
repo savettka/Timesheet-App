@@ -267,7 +267,7 @@ Automate, for a Teams chat) can punch each person in STM from those messages.
 The sender is matched to the account whose display name is the same (case and spacing
 aside). These words count, with punctuation ignored:
 
-- login, log in, logged in, logging in
+- login, log in, logged in, logging in ("logi", a slip of the finger, counts as login)
 - break, on break
 - back, I'm back, back from break
 - logout, log out, logged out, logging out
