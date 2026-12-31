@@ -1461,10 +1461,19 @@ def punch_out():
 # count as each punch. Anything else is left alone.
 CHAT_WORDS = {
     "in": {"login", "logi", "log in", "logged in", "logging in"},
-    "break": {"break", "on break"},
-    "back": {"back", "im back", "back from break"},
+    "break": {"break", "on break", "on a break", "lunch", "brb"},
+    "back": {"back", "bck", "im back", "i am back", "back now", "back from break"},
+    "out": {"logout", "log out", "logged out", "logging out", "logoff", "log off", "logged off", "signing off"},
+}
+# The ones a slip of the finger is forgiven in (one_slip): "logn", "brek",
+# "loged out". Not the short ones -- "back" is a letter from "bank".
+CHAT_SLIPS = {
+    "in": {"login", "log in", "logged in", "logging in"},
+    "break": {"break"},
     "out": {"logout", "log out", "logged out", "logging out"},
 }
+# Each punch as its sender is told it was read.
+CHAT_NAMES = {"in": "login", "break": "break", "back": "back", "out": "logout"}
 # A message older than this (a flow catching up much later) isn't punched:
 # the day has moved on by then.
 CHAT_MAX_AGE = timedelta(hours=6)
@@ -1472,12 +1481,39 @@ CHAT_MAX_AGE = timedelta(hours=6)
 CHAT_CLOCK_SLACK = timedelta(minutes=5)
 
 
+def chat_plain(text):
+    """A message lower-cased, its punctuation gone and its spaces single:
+    the way its words are matched. Nothing, if it isn't text."""
+    if not isinstance(text, str):
+        return ""
+    plain = "".join(c for c in text.casefold() if c.isalnum() or c.isspace())
+    return " ".join(plain.split())
+
+
+def one_slip(said, word):
+    """Whether `said` is `word` with one slip of the finger: a letter
+    missing, extra or wrong, or two next to each other swapped. The first
+    letter has to be right."""
+    if said == word or not said or said[0] != word[0] or abs(len(said) - len(word)) > 1:
+        return False
+    at = 0
+    while at < min(len(said), len(word)) and said[at] == word[at]:
+        at += 1
+    a, b = said[at:], word[at:]
+    swapped = len(a) > 1 and len(b) > 1 and a[0] == b[1] and a[1] == b[0] and a[2:] == b[2:]
+    return a[1:] == b[1:] or a[1:] == b or a == b[1:] or swapped
+
+
 def chat_word(text):
     """The punch a message asks for -- "in", "break", "back" or "out" -- or
-    None. "Logged in!" and "LOGIN" count; "logged in late today" doesn't."""
-    plain = "".join(c for c in (text or "").casefold() if c.isalnum() or c.isspace())
-    plain = " ".join(plain.split())
-    return next((word for word, said in CHAT_WORDS.items() if plain in said), None)
+    None. "Logged in!", "LOGIN" and "logn" count; "logged in late today"
+    doesn't."""
+    plain = chat_plain(text)
+    exact = next((word for word, said in CHAT_WORDS.items() if plain in said), None)
+    if exact is not None:
+        return exact
+    close = [word for word, said in CHAT_SLIPS.items() if any(one_slip(plain, s) for s in said)]
+    return close[0] if len(close) == 1 else None
 
 
 CHAT_STAMP = re.compile(
@@ -1522,68 +1558,91 @@ def chat_time(at):
 
 def chat_punch(user, word, when, now):
     """Punch `user` in, onto a break, back or out at `when`, as the Home
-    buttons do. Returns (done, what happened in words)."""
+    buttons do. Returns (done, what happened in words, whether the sender
+    should be told): told when the punch was refused, and when a logout
+    ended a break that was never "back".
+
+    `when` is the message's own date and time. A shift still open the day
+    after is a logout that never came, and that day's messages aren't put
+    on it by their time of day."""
     entry = get_open_entry(user.id)
     at = logic.fmt_time(when.time())
+    no_logout = f"No logout on {entry.date.strftime('%a %d %b')}." if entry else ""
 
     if word == "in":
         if entry:
-            return False, "Already logged in."
+            return False, no_logout if logic.is_stale_shift(entry, when) else "Already logged in.", True
         entry = TimeEntry.query.filter_by(user_id=user.id, date=when.date()).first()
         if entry is None or entry.login_time is None:
             entry = last_night_shift(user.id, when) or entry
         if entry is not None and entry.login_time is not None and entry.logout_time is not None:
             logout_dt = logic.place_on_shift(entry.date, entry.logout_time, logic.shift_login_dt(entry))
             if when < logout_dt:
-                return False, f"Logged out at {logic.fmt_time(entry.logout_time)}, after this message."
+                return False, f"Logged out at {logic.fmt_time(entry.logout_time)}, after this message.", True
             if (when - logout_dt) >= timedelta(minutes=1):
                 entry.breaks.append(BreakSegment(break_start=entry.logout_time, break_end=when.time()))
                 fit_line_to_break(entry, entry.logout_time)
             entry.logout_time = None
-            return True, f"Logged in again at {at}."
+            return True, f"Logged in again at {at}.", False
         if entry is not None:
             entry.login_time = when.time()
             entry.logout_time = None
         else:
             db.session.add(TimeEntry(user_id=user.id, date=when.date(), login_time=when.time()))
-        return True, f"Logged in at {at}."
+        return True, f"Logged in at {at}.", False
 
     if entry is None:
-        return False, "Not logged in."
+        return False, "Not logged in.", True
     open_break = entry.open_break()
-    shift_dt = logic.place_on_shift(entry.date, when.time(), logic.shift_login_dt(entry))
 
     if word == "break":
         if open_break:
-            return False, "Already on a break."
-        if logic.is_stale_shift(entry, now):
-            return False, f"No logout on {entry.date.strftime('%a %d %b')}."
-        if shift_dt < logic.last_mark_dt(entry, now):
-            return False, "Earlier than the last punch."
-        stop_timer(user, entry, shift_dt)
+            return False, "Already on a break.", True
+        if logic.is_stale_shift(entry, when):
+            return False, no_logout, True
+        if when < logic.last_mark_dt(entry, now):
+            return False, "Earlier than the last punch.", True
+        stop_timer(user, entry, when)
         fit_line_to_break(entry, when.time())
         entry.breaks.append(BreakSegment(break_start=when.time()))
-        return True, f"Break at {at}."
+        return True, f"Break at {at}.", False
 
     if word == "back":
         if not open_break:
-            return False, "Not on a break."
+            return False, "Not on a break.", True
+        if logic.is_stale_shift(entry, when):
+            return False, no_logout, True
         start_dt = logic.place_on_shift(entry.date, open_break.break_start, logic.shift_login_dt(entry))
-        if shift_dt < start_dt:
-            return False, "Earlier than the break."
+        if when < start_dt:
+            return False, "Earlier than the break.", True
         open_break.break_end = when.time()
-        return True, f"Back at {at}."
+        return True, f"Back at {at}.", False
 
     # "out". A break left running ends at the logout: it was never "back".
-    if shift_dt < logic.last_mark_dt(entry, now):
-        return False, "Earlier than the last punch."
-    if (shift_dt - logic.shift_login_dt(entry)).total_seconds() / 3600.0 > logic.MAX_LIVE_SHIFT_HOURS:
-        return False, f"No logout on {entry.date.strftime('%a %d %b')}."
+    if when < logic.last_mark_dt(entry, now):
+        return False, "Earlier than the last punch.", True
+    if (when - logic.shift_login_dt(entry)).total_seconds() / 3600.0 > logic.MAX_LIVE_SHIFT_HOURS:
+        return False, no_logout, True
+    said = f"Logged out at {at}."
     if open_break:
         open_break.break_end = when.time()
-    stop_timer(user, entry, shift_dt)
+        said += f" The break from {logic.fmt_time(open_break.break_start)} ended there."
+    stop_timer(user, entry, when)
     entry.logout_time = when.time()
-    return True, f"Logged out at {at}."
+    return True, said, bool(open_break)
+
+
+def plain_name(name):
+    """A display name as it's matched: its case and spacing aside."""
+    return " ".join(str(name or "").split()).casefold()
+
+
+def name_taken(name, but=None):
+    """Whether an account other than `but` already goes by this display
+    name. A chat punch finds its sender by name, so two the same would
+    stop both."""
+    plain = plain_name(name)
+    return any(u.id != but and plain_name(u.display_name) == plain for u in User.query.all())
 
 
 @main_bp.route("/api/punch/teams", methods=["POST"])
@@ -1591,8 +1650,11 @@ def api_punch_teams():
     """A chat message from a flow (Power Automate, say) watching a team's
     login/logout chat: {"id", "name", "text", "at"}. The sender is matched
     to the account with that display name; "login", "break", "back" or
-    "logout" punches them at the message's own time. Each message id counts
-    once. There only with STM_TEAMS_TOKEN set, to whoever sends it."""
+    "logout" punches them at the message's own time. The answer is
+    {"done", "said", "tell"}: tell is true when the sender should hear
+    `said` -- a punch refused, a slip read as a word, a logout that ended a
+    break. A message that punched counts once; one refused can be sent
+    again. There only with STM_TEAMS_TOKEN set, to whoever sends it."""
     token = current_app.config.get("TEAMS_TOKEN") or ""
     sent = request.headers.get("Authorization", "")
     given = sent[7:].strip() if sent[:7].lower() == "bearer " else ""
@@ -1603,35 +1665,43 @@ def api_punch_teams():
     if not isinstance(data, dict):
         return jsonify(error="Send JSON: id, name, text and at."), 400
     message_id = str(data.get("id") or "").strip()[:64]
-    name = " ".join(str(data.get("name") or "").split()).casefold()
+    name = plain_name(data.get("name"))
     when = chat_time(data.get("at"))
     if not message_id or not name or when is None:
         return jsonify(error="id, name and at are needed; at with its zone."), 400
 
-    word = chat_word(data.get("text"))
+    plain = chat_plain(data.get("text"))
+    word = chat_word(plain)
     if word is None:
-        return jsonify(done=False, said="Not a punch.")
+        return jsonify(done=False, said="Not a punch.", tell=False)
     # Display names are few and plain: matched here rather than in SQL, the
     # same way whatever their case or spacing.
-    matches = [u for u in User.query.all() if " ".join((u.display_name or "").split()).casefold() == name]
+    matches = [u for u in User.query.all() if plain_name(u.display_name) == name]
     if len(matches) != 1:
         return jsonify(error="No one here goes by that name." if not matches
                        else "More than one account goes by that name."), 422
     user = matches[0]
 
     if ChatPunch.query.filter_by(message_id=message_id).first():
-        return jsonify(done=False, said="Already done.")
+        return jsonify(done=False, said="Already done.", tell=False)
     now = datetime.now()
     if when > now + CHAT_CLOCK_SLACK:
-        return jsonify(done=False, said="That message is from the future.")
+        return jsonify(done=False, said="That message is from the future.", tell=True)
     when = min(when, now)
     if when < now - CHAT_MAX_AGE:
-        done, said = False, "Too old to punch."
+        done, said, tell = False, "Too old to punch.", True
     else:
-        done, said = chat_punch(user, word, when, now)
-    db.session.add(ChatPunch(message_id=message_id, user_id=user.id, at=when))
-    db.session.commit()
-    answer = jsonify(done=done, said=said)
+        done, said, tell = chat_punch(user, word, when, now)
+    if plain not in CHAT_WORDS[word]:
+        said, tell = f'{said} "{plain}" was read as {CHAT_NAMES[word]}.', True
+    if done:
+        # Only a message that punched is kept: one refused can be sent
+        # again once the day is put right.
+        db.session.add(ChatPunch(message_id=message_id, user_id=user.id, at=when))
+        db.session.commit()
+    else:
+        db.session.rollback()
+    answer = jsonify(done=done, said=said, tell=tell)
     answer.headers["Cache-Control"] = "no-store"
     return answer
 
@@ -3522,8 +3592,11 @@ def settings():
             flash("Targets updated.", "success")
 
         elif form_type == "profile":
-            display_name = (request.form.get("display_name") or "").strip()
-            user.display_name = display_name or user.username
+            display_name = (request.form.get("display_name") or "").strip() or user.username
+            if plain_name(display_name) != plain_name(user.display_name) and name_taken(display_name, but=user.id):
+                flash("Another account already goes by that name.", "error")
+                return redirect(back)
+            user.display_name = display_name
 
             # Lowercased so a code request matches regardless of how the
             # address was typed, and checked for uniqueness so one address
@@ -3682,6 +3755,8 @@ def settings():
                 flash("That username is already taken.", "error")
             elif new_email and User.query.filter_by(email=new_email).first():
                 flash("That email address is already used by another account.", "error")
+            elif name_taken(new_display_name or new_username):
+                flash("Another account already goes by that name.", "error")
             elif len(new_password) < 6:
                 flash("Password must be at least 6 characters.", "error")
             elif new_password != new_confirm:

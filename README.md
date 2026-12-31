@@ -264,18 +264,31 @@ Automate, for a Teams chat) can punch each person in STM from those messages.
    `{"id": message id, "name": sender's name, "text": the message, "at": its time}`.
    `at` is ISO 8601 with its zone, as Teams gives it (`2026-12-11T12:38:46Z`).
 
+3. STM answers `{"done": true or false, "said": what happened, "tell": true or false}`.
+   `tell` is true when the sender should hear `said`: a punch that was refused
+   ("No logout on Thu 12 Nov."), a slip read as a word, or a logout that ended a break
+   nobody came back from. Have the flow send `said` to the sender when `tell` is true;
+   without that, a refused punch goes unnoticed.
+
 The sender is matched to the account whose display name is the same (case and spacing
-aside). These words count, with punctuation ignored:
+aside), so Settings won't let two accounts take the same name. These words count, with
+punctuation ignored:
 
-- login, log in, logged in, logging in ("logi", a slip of the finger, counts as login)
-- break, on break
-- back, I'm back, back from break
-- logout, log out, logged out, logging out
+- login, logi, log in, logged in, logging in
+- break, on break, on a break, lunch, brb
+- back, bck, I'm back, I am back, back now, back from break
+- logout, log out, logged out, logging out, logoff, log off, logged off, signing off
 
-Anything else is left alone. The punch uses the message's own time, so a flow running a
-minute late changes nothing. Each message id counts once, so a retried run can't punch
-twice. A logout during a break ends the break there. Messages more than 6 hours old are
-not punched.
+One slip of the finger is forgiven in the login, logout and break words: a letter
+missing, extra or wrong, or two swapped, with the first letter right ("logn", "brek",
+"loged out"). The sender is told how it was read. Anything else is left alone.
+
+The punch uses the message's own date and time, so a flow running a minute late changes
+nothing, and a message sent the day after a missed logout isn't put on the old day. A
+message that punched counts once, so a retried run can't punch twice; one that was
+refused can be sent again once the day is put right. A flow never sees a message being
+edited: send a new one. A logout during a break ends the break there. Messages more than
+6 hours old are not punched. Each punch is in its day's change history as "From chat".
 
 ## Project structure
 

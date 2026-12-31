@@ -1,8 +1,8 @@
 """Change history: each change to a day's login, logout, target, breaks and
 Timesheet line times, as it's saved -- one hook, before every flush, so no
 page can forget to write it. Where it came from (punch, edit, timer,
-import, batch) is the page that made it; a punch with a time typed in is
-an edit, by hand.
+import, batch, chat) is the page that made it; a punch with a time typed in
+is an edit, by hand.
 
 Only changes made on a page are kept (not scripts or the app starting up).
 A Timesheet line's words, and lines added or removed, aren't: autosave
@@ -32,8 +32,10 @@ SOURCES = {
     "main.timer_start": "timer", "main.timer_stop": "timer", "main.timer_idle": "timer",
     "main.timesheet_batch": "batch",
     "main.timesheet_week_copy_last": "import", "main.timesheet_template_use": "import",
+    "main.api_punch_teams": "chat",
 }
-SOURCE_WORDS = {"punch": "By button", "edit": "By hand", "timer": "Timer", "import": "Copied in", "batch": "Batch"}
+SOURCE_WORDS = {"punch": "By button", "edit": "By hand", "timer": "Timer", "import": "Copied in", "batch": "Batch",
+                "chat": "From chat"}
 
 
 def source():
@@ -68,7 +70,10 @@ def _owner(session, obj):
 
 
 def record(session, flush_context, instances):
-    if not has_request_context() or not current_user or not current_user.is_authenticated:
+    if not has_request_context():
+        return
+    # A chat punch has nobody signed in: a flow sends it for its sender.
+    if request.endpoint != "main.api_punch_teams" and not (current_user and current_user.is_authenticated):
         return
     where, now, rows = source(), datetime.now(), []
 

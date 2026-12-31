@@ -400,8 +400,9 @@ class EntryChange(db.Model):
 
 
 class ChatPunch(db.Model):
-    """A chat message already turned into a punch (or looked at and left),
-    so the same message sent twice -- a flow retrying -- counts once."""
+    """A chat message already turned into a punch, so the same message sent
+    twice -- a flow retrying -- counts once. One that was refused isn't
+    kept: it can be sent again once the day is put right."""
 
     id = db.Column(db.Integer, primary_key=True)
     message_id = db.Column(db.String(64), nullable=False, unique=True)
