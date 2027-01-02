@@ -300,6 +300,7 @@ def month_summary(user, entries_by_date, year, month, today, now=None):
                 "in_progress": is_open_shift(entry) and not is_stale_shift(entry, now),
                 # Its hours count for nothing until the real logout is given.
                 "needs_logout": is_stale_shift(entry, now),
+                "double_pay": bool(getattr(entry, "double_pay", False)),
             }
         )
     settle_weeks(rows, today, now=now)
@@ -311,6 +312,7 @@ def month_summary(user, entries_by_date, year, month, today, now=None):
         "worked_hours": worked_total,
         "target_hours": target_total,
         "balance_hours": worked_total - target_total,
+        "double_hours": sum(r["worked_hours"] for r in rows if r["double_pay"]),
         "today_in_progress": any(r["in_progress"] for r in rows),
     }
 
@@ -354,11 +356,13 @@ def salary_in(salaries, year, month):
     return max(started, key=lambda s: s.starts).amount if started else None
 
 
-def month_pay(user, salary, year, month, balance_hours):
+def month_pay(user, salary, year, month, balance_hours, double_hours=0.0):
     """A month's pay as STM estimates it: the salary over the month's working
     hours (each day's standard hours added up) gives an hourly rate, and
     the month's overtime -- its balance, as Calendar shows it -- is paid at
-    that rate. A month behind earns no overtime. None without a salary."""
+    that rate. A month behind earns no overtime. The hours worked on double
+    pay days are paid once more at the same rate, behind or not. None
+    without a salary."""
     if not salary:
         return None
     workdays = month_workdays(user, year, month)
@@ -367,6 +371,7 @@ def month_pay(user, salary, year, month, balance_hours):
         return None
     rate = salary / hours
     overtime = max(0, round(balance_hours * 60)) / 60
+    double = round(double_hours * 60) / 60
     return {
         "salary": salary,
         "workdays": workdays,
@@ -374,7 +379,9 @@ def month_pay(user, salary, year, month, balance_hours):
         "balance_hours": balance_hours,
         "overtime_hours": overtime,
         "overtime_pay": overtime * rate,
-        "total": salary + overtime * rate,
+        "double_hours": double,
+        "double_pay": double * rate,
+        "total": salary + (overtime + double) * rate,
     }
 
 

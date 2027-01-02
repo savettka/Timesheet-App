@@ -721,6 +721,28 @@ a.topbar-status.is-stale:hover { color: var(--text); }
 .days .is-empty { color: var(--text-3); }
 .brk-ico { display: none; }
 
+/* Double pay, on or off for a worked day: at the row's end on a computer,
+   in a column of its own before the arrow; beside the day on a phone. */
+.days.has-double .c-go, .days.has-double .c-x { width: 96px; text-align: right; }
+.days.has-double .c-go .icon { margin-left: auto; }
+.dbl { position: absolute; top: 50%; right: 48px; z-index: 1; height: 28px; margin-top: -14px; }
+.dbl-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 28px; padding: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--text-3); font: inherit; font-size: 14px; font-weight: 650; line-height: 1; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.dbl-btn:hover { border-color: var(--text-3); color: var(--text); }
+.dbl-btn[aria-pressed="true"] { border-color: transparent; background: var(--success-bg); color: var(--success-text); }
+.dbl-btn[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--success-bg) 80%, var(--go)); }
+/* A finger gets 44px all round it, the pill itself no bigger. */
+@media (pointer: coarse) { .dbl-btn::after { content: ""; position: absolute; inset: -9px -3px; } }
+@media print { .dbl { display: none; } }
+/* It couldn't be saved: said under the top bar, taking no room. */
+.dbl-fail { position: sticky; top: 80px; z-index: 20; height: 0; }
+.dbl-fail .flash { padding-right: var(--s4); box-shadow: var(--shadow); }
+
 /* The date is the row's one link, stretched over the whole row, so a tap
    anywhere opens the day -- without every cell being its own tab stop. */
 .day-link { text-decoration: none; color: var(--text); }
@@ -1515,6 +1537,10 @@ textarea.ts-text { min-height: 44px; height: 44px; padding: 9px var(--s4); }
   /* A day's tag ("Not logged"), when it wraps under the date, starts level
      with it and keeps a little room. */
   .days th.c-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dbl { position: relative; top: auto; right: auto; margin: -2px 0; }
+  /* Every day's name as wide as the widest, so the buttons line up. */
+  .days.has-double .day-link { min-width: 5.9em; }
+  .days th.c-day .badge { margin-left: 0; }
   .days .c-bal { grid-area: bal; font-size: 17px; }
   .days .c-in { grid-area: in; }
   .days .c-out { grid-area: out; }
@@ -1715,6 +1741,7 @@ select {
   font-variant-numeric: tabular-nums;
 }
 .pay-hero-split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s2); font-size: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pay-part { display: inline-flex; align-items: center; gap: var(--s2); }  /* wraps as one */
 .pay-plus { color: var(--text-3); }
 .pay-ot { padding: 3px 11px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-weight: 650; }
 .pay-hero-rate { color: var(--text-3); font-size: 15px; }
@@ -1742,6 +1769,7 @@ select {
 .pay-m { font-size: 16px; font-weight: 650; color: var(--text); }
 .pay-m-sub, .pay-ot-h { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); }
 .pay-ot-pay { font-weight: 650; color: var(--ahead); }
+.pay-dbl { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--ahead); }
 .pay-table .c-end { font-size: 16px; font-weight: 700; }
 .pay-table .c-paid { width: 172px; }
 
@@ -1842,7 +1870,8 @@ select {
   .pay-table th[scope="row"], .pay-table td { padding: 0; white-space: normal; }
   .pay-table .c-month { grid-area: month; }
   .pay-table .c-end { grid-area: end; align-self: start; font-size: 17px; }
-  .pay-table .c-ot { grid-area: ot; display: flex; align-items: baseline; gap: var(--s2); text-align: left; }
+  .pay-table .c-ot { grid-area: ot; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); text-align: left; }
+  .pay-table .pay-dbl { margin: 0; }
   .pay-table .c-ot::before { content: "Overtime"; font-size: 13px; color: var(--text-3); }
   .pay-table .c-ot .pay-ot-h { display: inline; margin: 0; }
   .pay-table .c-paid { grid-area: paid; width: auto; display: flex; align-items: center; gap: var(--s2); text-align: left; }

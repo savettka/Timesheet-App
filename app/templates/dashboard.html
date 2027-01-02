@@ -164,7 +164,7 @@
     {% if pay %}
     {# What this month's overtime pays at its hourly rate, and the salary at
        month end with it -- moving as the hours do. #}
-    <a class="pay-figs" href="{{ url_for('main.pay') }}" aria-label="{{ today.strftime('%B') }} pay: {{ pay.overtime_pay|money }} overtime, {{ pay.total|money }} at month end">
+    <a class="pay-figs" href="{{ url_for('main.pay') }}" aria-label="{{ today.strftime('%B') }} pay: {{ pay.overtime_pay|money }} overtime, {% if pay.double_pay %}{{ pay.double_pay|money }} double pay, {% endif %}{{ pay.total|money }} at month end">
       <span class="pay-fig is-overtime">
         <span class="pay-fig-label">Overtime pay</span>
         <span class="pay-fig-value" data-month="overtime_pay">{{ pay.overtime_pay|money }}</span>
@@ -173,7 +173,7 @@
       <span class="pay-fig">
         <span class="pay-fig-label">Month end</span>
         <span class="pay-fig-value" data-month="total">{{ pay.total|money }}</span>
-        <span class="pay-fig-note">{{ pay.salary|money }} + overtime</span>
+        <span class="pay-fig-note" data-month="end_note">{{ month_end_note(pay) }}</span>
       </span>
     </a>
     {% endif %}

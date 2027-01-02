@@ -147,6 +147,10 @@ This mirrors the logic in the original spreadsheet:
   amount (or **Add**) and type it in the box that opens in the middle of the page,
   the rest greyed behind it -- with the difference from STM's estimate beside it. An estimate, not
   a payslip: an employer's own rules can land a few hundred either way.
+- **Double pay** — press **2×** on a worked day in History when that day pays double: every
+  hour worked on it is paid once more at the month's hourly rate. It shows apart from
+  overtime on Pay, Home, Calendar and the weekly email, and is paid even in a month behind.
+  The day's hours, the balance and the downloads don't change. Press it again to take it off.
 - **Weekly email** — 15 minutes after you log out on the week's last workday (Saturday), STM
   emails you the week in the layout of a weekly attendance summary: working days, working time, break
   time and productivity (time worked over the days worked at the daily target), the week
@@ -167,8 +171,8 @@ This mirrors the logic in the original spreadsheet:
   do with the time away: keep it on the task, make it a break (the line splits around it), or
   drop it (the line ends where you went). It only sees STM's pages in this browser, so time
   spent working in other programs looks like time away too.
-- **Change history** — every change to a day's login, logout, target, breaks and Timesheet
-  line times is kept, with where it came from: punched, typed in by hand, the timer, copied in
+- **Change history** — every change to a day's login, logout, target, breaks, double pay and
+  Timesheet line times is kept, with where it came from: punched, typed in by hand, the timer, copied in
   or a batch. A day's editor lists its changes; a day whose punch times were typed by hand is
   marked **By hand** on History, with a lilac dot on Calendar, and in the Excel and PDF month.
 - **Balance adjustments** — on History, **Adjust the balance** adds hours to (or, with a

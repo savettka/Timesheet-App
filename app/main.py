@@ -281,11 +281,17 @@ def local_path(value):
     return value if value.startswith("/") and "//" not in value and "\\" not in value else None
 
 
-def pay_for(user, year, month, balance_hours):
-    """A month's estimated pay (logic.month_pay) on the salary in force that
-    month, or None before any salary."""
+def pay_for(user, year, month, summary):
+    """A month's estimated pay (logic.month_pay) from its summary, on the
+    salary in force that month, or None before any salary."""
     salary = logic.salary_in(user.salaries, year, month)
-    return logic.month_pay(user, salary, year, month, balance_hours)
+    return logic.month_pay(user, salary, year, month, summary["balance_hours"], summary["double_hours"])
+
+
+def month_end_note(pay):
+    """What Home's month-end figure is made of."""
+    note = f"{money_filter(pay['salary'])} + overtime"
+    return note + (f" + {money_filter(pay['double_pay'])} double pay" if pay["double_pay"] else "")
 
 
 @main_bp.app_template_filter("money")
@@ -542,7 +548,7 @@ def month_now(ctx):
         current_user, month_entries, today.year, today.month, today,
         adjustments_between(current_user.id, first_day, last_day), now=ctx["now"]
     )
-    return month, pay_for(current_user, today.year, today.month, month["balance_hours"])
+    return month, pay_for(current_user, today.year, today.month, month)
 
 
 def month_live(month, pay):
@@ -559,6 +565,7 @@ def month_live(month, pay):
             "overtime_pay": money_filter(pay["overtime_pay"]),
             "overtime_note": f"{logic.fmt_hours(pay['overtime_hours'])} at {money_filter(pay['rate'], exact=True)}/h",
             "total": money_filter(pay["total"]),
+            "end_note": month_end_note(pay),
         })
     return out
 
@@ -578,7 +585,7 @@ def dashboard():
     ctx["goals"] = goals_view(current_user, today, ctx["now"], year)
     ctx["layout"] = dashboard_layout(current_user)
     ctx["layout_default"] = list(DASHBOARD_CARDS)
-    return render_template("dashboard.html", **ctx)
+    return render_template("dashboard.html", month_end_note=month_end_note, **ctx)
 
 
 @main_bp.route("/api/reminders")
@@ -2597,7 +2604,37 @@ def history(year=None, month=None):
     page = _month_page(year, month)
     if page is None:
         return redirect(url_for("main.history"))
-    return render_template("history.html", **page)
+    # Each worked day's 2x button, in a month with a salary to work it out on.
+    pay = pay_for(current_user, page["year"], page["month"], page["summary"])
+    return render_template("history.html", pay=pay, double_title=double_title, **page)
+
+
+def double_title(pay, hours):
+    """A double pay day's button, pointed at: what the day adds."""
+    return f"Double pay, {money_filter(hours * pay['rate'])}" if pay and hours else "Double pay"
+
+
+@main_bp.route("/history/double/<date_str>", methods=["POST"])
+@login_required
+def double_day(date_str):
+    """A day's double pay, on or off, from its button on History: in place
+    with script (app.js, initDouble), and back to the month without."""
+    try:
+        day = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        abort(404)
+    entry = TimeEntry.query.filter_by(user_id=current_user.id, date=day).first()
+    if entry is None or entry.login_time is None:
+        abort(404)
+    entry.double_pay = request.form.get("on") == "1"
+    db.session.commit()
+    if "application/json" not in request.headers.get("Accept", ""):
+        return redirect(url_for("main.history", year=day.year, month=day.month))
+    page = _month_page(day.year, day.month)
+    row = next(r for r in page["rows"] if r["date"] == day)
+    pay = pay_for(current_user, day.year, day.month, page["summary"])
+    return jsonify(ok=True, on=entry.double_pay,
+                   title=double_title(pay, row["worked_hours"] if entry.double_pay else 0))
 
 
 def parse_hours(raw):
@@ -2842,7 +2879,7 @@ def calendar_page(year=None, month=None):
     cells += [None] * (-len(cells) % 7)
     page["weeks"] = [cells[i:i + 7] for i in range(0, len(cells), 7)]
     today = work_day(current_user.id, datetime.now())
-    page["pay"] = (pay_for(current_user, page["year"], page["month"], page["summary"]["balance_hours"])
+    page["pay"] = (pay_for(current_user, page["year"], page["month"], page["summary"])
                    if (page["year"], page["month"]) <= (today.year, today.month) else None)
     return render_template(
         "calendar.html",
@@ -3413,7 +3450,7 @@ def pay_months(user, now):
     for year, month in sorted(by_month, reverse=True):
         summary = logic.adjusted_month_summary(user, by_month[(year, month)], year, month, today, adjustments,
                                                now=now)
-        pay = pay_for(user, year, month, summary["balance_hours"])
+        pay = pay_for(user, year, month, summary)
         if pay is None:
             continue
         first_day = date(year, month, 1)
@@ -3436,6 +3473,7 @@ def pay_totals(months):
     return {
         "overtime_hours": sum(m["overtime_hours"] for m in months),
         "overtime_pay": sum(m["overtime_pay"] for m in months),
+        "double_pay": sum(m["double_pay"] for m in months),
         "total": sum(m["total"] for m in months),
         "paid": sum(m["paid"] for m in with_paid) if with_paid else None,
         "gap": sum(m["gap"] for m in with_paid) if with_paid else None,

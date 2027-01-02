@@ -26,6 +26,13 @@
       <span class="pay-plus" aria-hidden="true">+</span>
       <span class="pay-ot">{{ h.overtime_pay|money }} overtime</span>
       <span class="pay-hero-rate">{{ fmt_hours(h.overtime_hours) }} at {{ h.rate|money(exact=True) }}/h</span>
+      {% if h.double_pay %}
+      <span class="pay-part">
+        <span class="pay-plus" aria-hidden="true">+</span>
+        <span class="pay-ot">{{ h.double_pay|money }} double pay</span>
+        <span class="pay-hero-rate">{{ fmt_hours(h.double_hours) }}</span>
+      </span>
+      {% endif %}
     </p>
   </div>
   <dl class="pay-hero-side">
@@ -62,6 +69,7 @@
           <td class="c-ot">
             <span class="pay-ot-pay">{{ m.overtime_pay|money }}</span>
             <span class="pay-ot-h">{{ fmt_hours(m.overtime_hours) }}</span>
+            {% if m.double_pay %}<span class="pay-dbl">+ {{ m.double_pay|money }} double pay</span>{% endif %}
           </td>
           <td class="c-end">{{ m.total|money }}</td>
           <td class="c-paid">
@@ -93,6 +101,7 @@
           <td class="c-ot">
             <span class="pay-ot-pay">{{ totals.overtime_pay|money }}</span>
             <span class="pay-ot-h">{{ fmt_hours(totals.overtime_hours) }}</span>
+            {% if totals.double_pay %}<span class="pay-dbl">+ {{ totals.double_pay|money }} double pay</span>{% endif %}
           </td>
           <td class="c-end">{{ totals.total|money }}</td>
           <td class="c-paid" id="pay-total-paid">{{ '–' if totals.paid is none else totals.paid|money }}</td>

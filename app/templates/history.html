@@ -73,7 +73,7 @@
 
 <section class="card days-card" aria-labelledby="days-title">
   <h2 id="days-title" class="visually-hidden">Every day in {{ month_name }} {{ year }}</h2>
-  <table class="days" role="table">
+  <table class="days{{ ' has-double' if pay }}" role="table">
     <thead role="rowgroup">
       <tr role="row">
         <th scope="col" role="columnheader">Day</th>
@@ -101,6 +101,14 @@
           <a class="day-link" href="{{ url_for('main.edit_entry', date_str=row.date.isoformat()) }}">
             <span class="visually-hidden">{{ 'Edit' if e else 'Add' }} </span>{{ row.date.strftime('%a %d %b') }}
           </a>
+          {#- Double pay, on or off: at the row's end on a computer, beside the
+              day on a phone (app.js, initDouble). #}
+          {%- if pay and worked_any %}
+          <form method="post" action="{{ url_for('main.double_day', date_str=row.date.isoformat()) }}" class="dbl">
+            <input type="hidden" name="on" value="{{ '0' if e.double_pay else '1' }}">
+            <button type="submit" class="dbl-btn" aria-pressed="{{ 'true' if e.double_pay else 'false' }}" aria-label="Double pay on {{ row.date.strftime('%a %d %b') }}" title="{{ double_title(pay, row.worked_hours if e.double_pay else 0) }}">2&times;</button>
+          </form>
+          {%- endif %}
           {%- if row.is_today %} <span class="badge badge-accent">Today</span>{% endif %}
           {%- if is_leave %} <span class="badge">{{ e.leave_label or 'Leave' }}</span>{% endif %}
           {%- if is_rest %} <span class="badge badge-quiet">Rest day</span>{% endif %}

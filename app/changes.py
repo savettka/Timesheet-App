@@ -1,5 +1,5 @@
-"""Change history: each change to a day's login, logout, target, breaks and
-Timesheet line times, as it's saved -- one hook, before every flush, so no
+"""Change history: each change to a day's login, logout, target, breaks,
+double pay and Timesheet line times, as it's saved -- one hook, before every flush, so no
 page can forget to write it. Where it came from (punch, edit, timer,
 import, batch, chat) is the page that made it; a punch with a time typed in
 is an edit, by hand.
@@ -20,7 +20,8 @@ from app import db, logic
 from app.models import BreakSegment, EntryChange, TimeEntry, WorkBlock
 
 FIELDS = {
-    TimeEntry: (("login_time", "Login"), ("logout_time", "Logout"), ("target_override", "Target")),
+    TimeEntry: (("login_time", "Login"), ("logout_time", "Logout"), ("target_override", "Target"),
+                ("double_pay", "Double pay")),
     BreakSegment: (("break_start", "Break start"), ("break_end", "Break end")),
     WorkBlock: (("start_time", "Line start"), ("end_time", "Line end")),
 }
@@ -49,8 +50,10 @@ def source():
 def shown(value):
     """A value as kept: times to the minute, so a day saved again from its
     form (which has no seconds) isn't a change."""
-    if value is None:
+    if value is None or value is False:
         return ""
+    if value is True:
+        return "On"
     if isinstance(value, time):
         return value.strftime("%H:%M")
     if isinstance(value, float):

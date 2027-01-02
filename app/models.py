@@ -175,6 +175,10 @@ class TimeEntry(db.Model):
 
     LEAVE_TYPES = {"half": "Half day leave", "full": "Full day leave"}
 
+    # Pressed on History: every hour worked this day is paid once more
+    # (logic.month_pay). The day's hours and balance stay as they are.
+    double_pay = db.Column(db.Boolean, nullable=False, default=False, server_default="0")
+
     @property
     def is_leave(self):
         return self.leave_type in self.LEAVE_TYPES

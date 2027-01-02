@@ -588,6 +588,68 @@
     });
   }
 
+  // ----------------------------------------------------------- double pay
+  // History's 2x on a day: pressed, it changes at once and is saved behind;
+  // if it can't be, it goes back to what it was and a message says so. A
+  // press while the last one is on its way is sent after it.
+  function initDouble() {
+    var table = document.querySelector(".days.has-double");
+    if (!table) return;
+
+    function show(form, on) {
+      form.querySelector(".dbl-btn").setAttribute("aria-pressed", String(on));
+      form.elements.on.value = on ? "0" : "1";  // what the next press asks for
+    }
+
+    // Under the top bar wherever the list is scrolled to, over the page
+    // rather than pushing it down, until the next press.
+    function say(words) {
+      var old = document.querySelector(".dbl-fail");
+      if (old) old.remove();
+      if (!words) return;
+      var holder = document.createElement("div"), flash = document.createElement("p");
+      holder.className = "dbl-fail";
+      flash.className = "flash flash-error";
+      flash.setAttribute("role", "alert");
+      flash.textContent = words;
+      holder.appendChild(flash);
+      document.getElementById("main").prepend(holder);
+    }
+
+    function send(form) {
+      var button = form.querySelector(".dbl-btn");
+      var on = button.getAttribute("aria-pressed") === "true";
+      var data = new FormData();
+      data.set("on", on ? "1" : "0");
+      form.dataset.busy = "true";
+      fetch(form.action, {
+        method: "POST", body: data, credentials: "same-origin",
+        headers: { Accept: "application/json" }
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then(function (res) {
+        delete form.dataset.busy;
+        button.title = res.title;
+        if ((button.getAttribute("aria-pressed") === "true") !== on) send(form);
+      }).catch(function () {
+        delete form.dataset.busy;
+        show(form, !on);
+        say("Couldn't save double pay. Try again.");
+      });
+    }
+
+    // On the table, so it's answered before the page-wait spinner asks.
+    table.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (!form.classList.contains("dbl")) return;
+      e.preventDefault();
+      say("");
+      show(form, form.querySelector(".dbl-btn").getAttribute("aria-pressed") !== "true");
+      if (!form.dataset.busy) send(form);
+    });
+  }
+
   // ------------------------------------------------------------- day type
   // The hours box only matters for a custom day, and a reason only for a day
   // that isn't an ordinary working day.
@@ -3654,6 +3716,7 @@
     initProfilePop();
     initMoreSheet();
     initPay();
+    initDouble();
     initDayType();
     initTimesheetCopy();
     initTimesheetFollow();

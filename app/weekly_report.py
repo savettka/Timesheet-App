@@ -50,6 +50,7 @@ def build_report(user, monday, now):
         TimeEntry.user_id == user.id, TimeEntry.date >= days[0], TimeEntry.date <= days[-1])}
 
     rows, worked_total, break_total, days_worked, open_days = [], 0.0, 0.0, 0, []
+    double_total = 0.0
     expected = 0.0
     target = logic.week_base_hours(user, days[0])
     for d in days:
@@ -68,6 +69,7 @@ def build_report(user, monday, now):
             continue
         breaks = logic.entry_break_hours(entry, now=now)
         worked_total += worked
+        double_total += worked if entry.double_pay else 0.0
         break_total += breaks
         days_worked += 1
         expected += user.target_hours_on(d)
@@ -84,7 +86,7 @@ def build_report(user, monday, now):
     rate = productivity(worked_total, days_worked, expected / days_worked if days_worked else 0)
     last = days[-1]
     salary = logic.salary_in(user.salaries, last.year, last.month)
-    pay = logic.month_pay(user, salary, last.year, last.month, balance) if salary else None
+    pay = logic.month_pay(user, salary, last.year, last.month, balance, double_total) if salary else None
     name = (user.display_name or user.username or "").split()
     return {
         "name": name[0] if name else "",
@@ -95,6 +97,7 @@ def build_report(user, monday, now):
         "target": logic.fmt_target_hours(target), "balance": logic.fmt_balance(balance),
         "ahead": round(balance * 60) >= 0,
         "overtime_pay": logic.fmt_money(pay["overtime_pay"], user.pay_symbol) if pay and pay["overtime_pay"] else None,
+        "double_pay": logic.fmt_money(pay["double_pay"], user.pay_symbol) if pay and pay["double_pay"] else None,
         "rows": rows, "open_days": open_days,
         "has_work": days_worked > 0,
     }
@@ -116,7 +119,8 @@ def render_text(report):
            f"Total break time: {r['breaks']}",
            f"Productivity: {r['productivity']}",
            f"Against {r['target']}: {r['balance']}"
-           + (f" · overtime pay {r['overtime_pay']}" if r["overtime_pay"] else ""), ""]
+           + (f" · overtime pay {r['overtime_pay']}" if r["overtime_pay"] else "")
+           + (f" · double pay {r['double_pay']}" if r["double_pay"] else ""), ""]
     for row in r["rows"]:
         out.append(f"{row['label']}  {row['leave'] or row['worked']}")
         if row["span"]:

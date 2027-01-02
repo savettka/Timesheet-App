@@ -41,6 +41,7 @@
     <p style="margin:0;{{ font }}font-size:15px;color:#3d4354;">
       Against your {{ r.target }}: <b style="color:{{ '#157a3a' if r.ahead else '#b91c1c' }};">{{ r.balance }}</b>
       {%- if r.overtime_pay %} · overtime pay <b style="color:#151823;">{{ r.overtime_pay }}</b>{% endif %}
+      {%- if r.double_pay %} · double pay <b style="color:#151823;">{{ r.double_pay }}</b>{% endif %}
     </p>
   </td></tr>
 
