@@ -7,6 +7,18 @@
   <span class="pay-diff {{ pay_tone(gap) }}"{% if id %} id="{{ id }}"{% endif %}>{{ '–' if gap is none else gap|money(signed=True) }}</span>
 {%- endmacro %}
 
+{# An amount as it goes back in a box: every digit, no trailing noughts. #}
+{% macro plain(amount) -%}
+  {{ ('%.2f'|format(amount)).rstrip('0').rstrip('.') if amount }}
+{%- endmacro %}
+
+{# What a month's extras are: each with its amount, or its name alone when
+   it's the only one (the figure above is its amount). #}
+{% macro extra_parts(m) -%}
+  {%- set has = extra_kinds|selectattr(0, 'in', [('bonus' if m.bonus), ('food' if m.food)])|list -%}
+  {%- for kind, label in has %}<span class="extra-part">{% if has|length > 1 %}{{ m[kind]|money }} {% endif %}{{ label|lower }}</span>{% endfor -%}
+{%- endmacro %}
+
 {% block content %}
 {% if not months %}
 <section class="card pay-empty" aria-labelledby="pay-empty-title">
@@ -33,6 +45,12 @@
         <span class="pay-hero-rate">{{ fmt_hours(h.double_hours) }}</span>
       </span>
       {% endif %}
+      {% for kind, label in extra_kinds if h[kind] %}
+      <span class="pay-part">
+        <span class="pay-plus" aria-hidden="true">+</span>
+        <span class="pay-ot">{{ h[kind]|money }} {{ label|lower }}</span>
+      </span>
+      {% endfor %}
     </p>
   </div>
   <dl class="pay-hero-side">
@@ -53,7 +71,8 @@
         <tr>
           <th scope="col">Month</th>
           <th scope="col">Overtime</th>
-          <th scope="col">Month end</th>
+          <th scope="col">Extras</th>
+          <th scope="col">Total</th>
           <th scope="col">Paid</th>
           <th scope="col">Difference</th>
         </tr>
@@ -70,6 +89,25 @@
             <span class="pay-ot-pay">{{ m.overtime_pay|money }}</span>
             <span class="pay-ot-h">{{ fmt_hours(m.overtime_hours) }}</span>
             {% if m.double_pay %}<span class="pay-dbl">+ {{ m.double_pay|money }} double pay</span>{% endif %}
+          </td>
+          <td class="c-extra">
+            {# The month's bonus and food treats: pressed, one box below the
+               table types both (app.js, initExtras). #}
+            <button type="button" class="extra-show" aria-haspopup="dialog" aria-label="Extras for {{ month_label }}: {% if m.extras %}{% for kind, label in extra_kinds if m[kind] %}{{ m[kind]|money }} {{ label|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}not added{% endif %}. Change">
+              {% if m.extras %}
+              <span class="extra-sum">{{ icon('pencil', 'icon paid-pen') }}{{ m.extras|money }}</span>
+              {{ extra_parts(m) }}
+              {% else %}
+              <span class="paid-add">{{ icon('plus') }}Add</span>
+              {% endif %}
+            </button>
+            <span class="extra-edit">
+              {% for kind, label in extra_kinds %}
+              <label><span>{{ label }}</span>
+                <input type="text" name="{{ kind }}_{{ m.key }}" inputmode="decimal" autocomplete="off"
+                       value="{{ plain(m[kind]) }}" aria-label="{{ label }} for {{ month_label }}"></label>
+              {% endfor %}
+            </span>
           </td>
           <td class="c-end">{{ m.total|money }}</td>
           <td class="c-paid">
@@ -103,6 +141,9 @@
             <span class="pay-ot-h">{{ fmt_hours(totals.overtime_hours) }}</span>
             {% if totals.double_pay %}<span class="pay-dbl">+ {{ totals.double_pay|money }} double pay</span>{% endif %}
           </td>
+          <td class="c-extra">
+            {%- if totals.extras %}<span class="extra-sum">{{ totals.extras|money }}</span>{{ extra_parts(totals) }}{% else %}<span class="extra-none">–</span>{% endif -%}
+          </td>
           <td class="c-end">{{ totals.total|money }}</td>
           <td class="c-paid" id="pay-total-paid">{{ '–' if totals.paid is none else totals.paid|money }}</td>
           <td class="c-diff">{{ gap_pill(totals.gap, 'pay-total-diff') }}</td>
@@ -135,6 +176,29 @@
       <button type="submit" class="btn btn-primary" id="pay-pop-save">{{ icon('check') }}Save</button>
       <button type="button" class="btn btn-secondary" id="pay-pop-remove" hidden>Remove</button>
       <button type="button" class="btn btn-ghost" id="pay-pop-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+{# A month's extras, the same box with an amount for each. #}
+<dialog class="cg-dialog pay-pop extra-pop" id="extra-pop" aria-labelledby="extra-pop-title">
+  <form class="pay-pop-form" id="extra-pop-form" autocomplete="off" novalidate>
+    <div class="pay-pop-head">
+      <h2 class="card-title" id="extra-pop-title">Extras</h2>
+      <p class="pay-pop-sub" id="extra-pop-sub"></p>
+    </div>
+    {% for kind, label in extra_kinds %}
+    <label class="pay-pop-box">
+      <span class="pay-pop-word">{{ label }}</span>
+      <span class="pay-pop-sym" aria-hidden="true">{{ current_user.pay_symbol }}</span>
+      <input type="text" id="extra-pop-{{ kind }}" data-kind="{{ kind }}" inputmode="decimal" enterkeyhint="done" autocomplete="off"
+             aria-describedby="extra-pop-error">
+    </label>
+    {% endfor %}
+    <p class="pay-pop-error" id="extra-pop-error" role="alert"></p>
+    <div class="pay-pop-acts">
+      <button type="submit" class="btn btn-primary" id="extra-pop-save">{{ icon('check') }}Save</button>
+      <button type="button" class="btn btn-ghost" id="extra-pop-cancel">Cancel</button>
     </div>
   </form>
 </dialog>

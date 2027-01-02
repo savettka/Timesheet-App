@@ -1734,6 +1734,9 @@ select {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
   gap: var(--s5) var(--s6); padding: var(--s3) var(--s1) var(--s6);
 }
+/* A long line of what makes the figure up wraps by itself; the all-months
+   figures keep their place beside it. */
+@media (min-width: 1100px) { .pay-hero { flex-wrap: nowrap; } .pay-hero-main { min-width: 0; } .pay-hero-side { flex: none; } }
 .pay-hero-label { font-size: 15px; font-weight: 600; color: var(--text-2); }
 .pay-hero-value {
   margin: 2px 0 var(--s3);
@@ -1811,6 +1814,28 @@ select {
   font-size: 16px; font-weight: 600; text-align: right;
 }
 .pay-table .paid-edit input:focus { box-shadow: none; }
+/* Extras: the month's bonus and food treats, pressed like Paid. */
+.extra-show { display: none; }
+.pay-form.is-live .extra-show { display: inline-flex; }
+.pay-form.is-live .extra-edit { display: none; }
+.extra-show {
+  flex-direction: column; align-items: flex-end; justify-content: center;
+  min-height: 40px; padding: var(--s1) var(--s2); margin: calc(var(--s1) * -1) calc(var(--s2) * -1) calc(var(--s1) * -1) 0;
+  border: none; border-radius: var(--r-md); background: transparent; color: var(--text); font: inherit;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .15s ease, transform .16s var(--ease-out);
+}
+.extra-show:hover { background: var(--surface-2); }
+.extra-show:active { transform: scale(0.97); }
+@media (pointer: coarse) { .extra-show { min-height: 44px; } }
+.extra-show:hover .paid-pen, .extra-show:focus-visible .paid-pen { visibility: visible; }
+.extra-show:hover .paid-add, .extra-show:focus-visible .paid-add { color: var(--text); }
+.extra-sum { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 650; color: var(--ahead); }
+.extra-part { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); }
+.extra-none { color: var(--text-3); }
+.extra-edit label { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); font-size: 13px; color: var(--text-3); }
+.extra-edit label + label { margin-top: var(--s1); }
+.extra-edit input { width: 7rem; min-height: 40px; text-align: right; }
+.extra-pop .pay-pop-word { width: 5.6em; }
 .paid.is-saved .paid-tick { display: inline-flex; color: var(--go); }
 .paid-tick .icon { width: 17px; height: 17px; }
 .pay-diff {
@@ -1859,12 +1884,15 @@ select {
   .pay-hero-side { gap: var(--s5); }
   .pay-hero-side dd { font-size: 19px; }
   .pay-list { padding: var(--s1) var(--s4) var(--s1); }
-
+}
+/* Each month as a few lines: on a phone, and in a window too narrow for six
+   columns beside the menu. */
+@media (max-width: 1099px) {
   .pay-table, .pay-table tbody, .pay-table tfoot { display: block; }
   .pay-table thead { display: none; }
   .pay-table tr {
     display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "month end" "ot ot" "paid diff";
+    grid-template-areas: "month end" "ot ot" "extra extra" "paid diff";
     gap: var(--s2) var(--s3); padding: var(--s4) 0;
   }
   .pay-table th[scope="row"], .pay-table td { padding: 0; white-space: normal; }
@@ -1872,6 +1900,20 @@ select {
   .pay-table .c-end { grid-area: end; align-self: start; font-size: 17px; }
   .pay-table .c-ot { grid-area: ot; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); text-align: left; }
   .pay-table .pay-dbl { margin: 0; }
+  .pay-table .c-extra { grid-area: extra; display: flex; align-items: baseline; gap: var(--s2); text-align: left; }
+  .pay-table .c-extra::before { content: "Extras"; font-size: 13px; color: var(--text-3); }
+  .pay-form.is-live .extra-show {
+    flex-flow: row wrap; align-items: baseline; align-content: center; justify-content: flex-start; gap: 2px var(--s2);
+    margin: -6px calc(var(--s2) * -1);
+  }
+  .extra-part { margin: 0; }
+  .extra-show .paid-add { align-items: baseline; }
+  .extra-show .paid-add .icon { align-self: center; }
+  /* Overtime, Extras and Paid: the three figures start level. (The pencil
+     only ever shows under a mouse.) */
+  .pay-table .c-ot::before, .pay-table .c-extra::before, .pay-table .c-paid::before { flex: none; width: 4.4em; font-weight: 400; }
+  .pay-form.is-live .paid-show { margin-left: calc(var(--s2) * -1); }
+  .pay-table .paid-pen { display: none; }
   .pay-table .c-ot::before { content: "Overtime"; font-size: 13px; color: var(--text-3); }
   .pay-table .c-ot .pay-ot-h { display: inline; margin: 0; }
   .pay-table .c-paid { grid-area: paid; width: auto; display: flex; align-items: center; gap: var(--s2); text-align: left; }
@@ -1883,7 +1925,8 @@ select {
   .pay-table .paid-edit input { text-align: left; }
   .pay-table .c-diff { grid-area: diff; align-self: center; }
   .pay-table tfoot .c-paid { padding-right: 0; }
-
+}
+@media (max-width: 899px) {
   /* On a phone the box is a sheet from the bottom, like the others. */
   .pay-pop {
     inset: auto 0 0 0; width: 100%; max-width: none; margin: 0;

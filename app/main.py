@@ -37,7 +37,7 @@ from app import holidays
 from app import mailer
 from app import reminders
 from app import weekly_report
-from app.models import (BalanceAdjustment, BreakSegment, ChatPunch, Goal, Holiday, HoursPlan, PayRecord, Salary,
+from app.models import (BalanceAdjustment, BreakSegment, ChatPunch, Goal, Holiday, HoursPlan, PayExtra, PayRecord, Salary,
                         TimeEntry, User, WeekTemplate, WorkBlock)
 
 main_bp = Blueprint("main", __name__)
@@ -283,15 +283,21 @@ def local_path(value):
 
 def pay_for(user, year, month, summary):
     """A month's estimated pay (logic.month_pay) from its summary, on the
-    salary in force that month, or None before any salary."""
+    salary in force that month and with its extras, or None before any
+    salary."""
     salary = logic.salary_in(user.salaries, year, month)
-    return logic.month_pay(user, salary, year, month, summary["balance_hours"], summary["double_hours"])
+    extra = next((e for e in user.pay_extras if (e.month.year, e.month.month) == (year, month)), None)
+    return logic.month_pay(user, salary, year, month, summary["balance_hours"], summary["double_hours"],
+                           bonus=(extra and extra.bonus) or 0.0, food=(extra and extra.food) or 0.0)
 
 
 def month_end_note(pay):
     """What Home's month-end figure is made of."""
     note = f"{money_filter(pay['salary'])} + overtime"
-    return note + (f" + {money_filter(pay['double_pay'])} double pay" if pay["double_pay"] else "")
+    for key, label in (("double_pay", "double pay"), ("extras", "extras")):
+        if pay[key]:
+            note += f" + {money_filter(pay[key])} {label}"
+    return note
 
 
 @main_bp.app_template_filter("money")
@@ -3474,6 +3480,9 @@ def pay_totals(months):
         "overtime_hours": sum(m["overtime_hours"] for m in months),
         "overtime_pay": sum(m["overtime_pay"] for m in months),
         "double_pay": sum(m["double_pay"] for m in months),
+        "bonus": sum(m["bonus"] for m in months),
+        "food": sum(m["food"] for m in months),
+        "extras": sum(m["extras"] for m in months),
         "total": sum(m["total"] for m in months),
         "paid": sum(m["paid"] for m in with_paid) if with_paid else None,
         "gap": sum(m["gap"] for m in with_paid) if with_paid else None,
@@ -3488,43 +3497,63 @@ def pay_tone(gap):
     return "is-over" if gap > 0 else "is-under"
 
 
+def pay_page(months, totals):
+    return render_template("pay.html", months=months, totals=totals, headline=months[0] if months else None,
+                           extra_kinds=PayExtra.KINDS, pay_tone=pay_tone, fmt_hours=logic.fmt_hours)
+
+
 @main_bp.route("/pay", methods=["GET", "POST"])
 @login_required
 def pay():
     """Each month's salary with its overtime paid at the month's hourly
-    rate, beside what the payslip really said. A Paid amount is typed in a
-    box of its own and sent with the rest (autosave=1, answered in JSON with
-    the differences and totals worked out again); without script, the form
-    posts as usual."""
+    rate and its extras, beside what the payslip really said. Amounts are
+    typed in a box of their own (autosave=1, answered in JSON with the
+    differences and totals worked out again, and with page=1 the whole page
+    too); without script, the form posts as usual."""
     user = current_user
     if request.method == "POST":
         records = {r.month: r for r in user.pay_records}
+        extras = {e.month: e for e in user.pay_extras}
         bad = set()
         for key, value in request.form.items():
-            if not key.startswith("paid_"):
+            kind, _, month_key = key.partition("_")
+            if kind not in ("paid", "bonus", "food"):
                 continue
             try:
-                month = datetime.strptime(key[5:], "%Y-%m").date()
+                month = datetime.strptime(month_key, "%Y-%m").date()
             except ValueError:
                 continue
             value = value.replace(",", "").strip()
-            record = records.get(month)
-            if not value:
-                if record is not None:
-                    db.session.delete(record)
-                continue
             try:
-                amount = float(value)
+                amount = float(value) if value else None
             except ValueError:
                 amount = float("nan")
-            if not (math.isfinite(amount) and 0 <= amount < 1e9):
-                bad.add(key[5:])
+            if amount is not None and not (math.isfinite(amount) and 0 <= amount < 1e9):
+                bad.add(key)
                 continue
-            if record is None:
+            if kind != "paid":
+                if month not in extras:
+                    if not amount:
+                        continue
+                    extras[month] = PayExtra(user_id=user.id, month=month)
+                    db.session.add(extras[month])
+                setattr(extras[month], kind, amount or None)
+                continue
+            record = records.get(month)
+            if amount is None:
+                if record is not None:
+                    db.session.delete(record)
+            elif record is None:
                 db.session.add(PayRecord(user_id=user.id, month=month, paid=amount))
             else:
                 record.paid = amount
-        db.session.commit()
+        for extra in extras.values():
+            if extra.bonus is None and extra.food is None:
+                db.session.delete(extra)
+        if bad and request.form.get("autosave") == "1":
+            db.session.rollback()  # the box is still open: nothing of it kept yet
+        else:
+            db.session.commit()
         if request.form.get("autosave") == "1":
             months = pay_months(user, datetime.now())
             totals = pay_totals(months)
@@ -3533,22 +3562,23 @@ def pay():
                 return {"difference": "\u2013" if gap is None else logic.fmt_money(gap, user.pay_symbol, signed=True),
                         "tone": pay_tone(gap)}
 
+            whole = {"page": pay_page(months, totals)} if request.form.get("page") == "1" else {}
             return jsonify(
                 ok=not bad,
+                bad=sorted(bad),
                 saved_at=logic.fmt_time(datetime.now().time()),
-                rows={m["key"]: dict(gap_view(m["gap"]), bad=m["key"] in bad,
+                rows={m["key"]: dict(gap_view(m["gap"]), bad=f"paid_{m['key']}" in bad,
                                      paid="" if m["paid"] is None else logic.fmt_money(m["paid"], user.pay_symbol))
                       for m in months},
                 totals=dict(gap_view(totals["gap"]),
                             paid="\u2013" if totals["paid"] is None else logic.fmt_money(totals["paid"], user.pay_symbol)),
+                **whole,
             )
         flash("Type amounts as numbers, like 23848." if bad else "Saved.", "error" if bad else "success")
         return redirect(url_for("main.pay"))
 
     months = pay_months(user, datetime.now())
-    return render_template("pay.html", months=months, totals=pay_totals(months),
-                           headline=months[0] if months else None,
-                           pay_tone=pay_tone, fmt_hours=logic.fmt_hours)
+    return pay_page(months, pay_totals(months))
 
 
 # --------------------------------------------------------------- settings

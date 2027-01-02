@@ -356,13 +356,14 @@ def salary_in(salaries, year, month):
     return max(started, key=lambda s: s.starts).amount if started else None
 
 
-def month_pay(user, salary, year, month, balance_hours, double_hours=0.0):
+def month_pay(user, salary, year, month, balance_hours, double_hours=0.0, bonus=0.0, food=0.0):
     """A month's pay as STM estimates it: the salary over the month's working
     hours (each day's standard hours added up) gives an hourly rate, and
     the month's overtime -- its balance, as Calendar shows it -- is paid at
     that rate. A month behind earns no overtime. The hours worked on double
-    pay days are paid once more at the same rate, behind or not. None
-    without a salary."""
+    pay days are paid once more at the same rate, behind or not, and the
+    month's extras (a bonus, food treats) are added as typed. None without
+    a salary."""
     if not salary:
         return None
     workdays = month_workdays(user, year, month)
@@ -381,7 +382,10 @@ def month_pay(user, salary, year, month, balance_hours, double_hours=0.0):
         "overtime_pay": overtime * rate,
         "double_hours": double,
         "double_pay": double * rate,
-        "total": salary + (overtime + double) * rate,
+        "bonus": bonus,
+        "food": food,
+        "extras": bonus + food,
+        "total": salary + (overtime + double) * rate + bonus + food,
     }
 
 

@@ -504,7 +504,7 @@
       var row = paid.closest("tr"), input = boxOf(paid);
       open = paid;
       document.getElementById("pay-pop-title").textContent = row.querySelector(".pay-m").textContent;
-      document.getElementById("pay-pop-sub").textContent = "Month end " + row.querySelector(".c-end").textContent.trim();
+      document.getElementById("pay-pop-sub").textContent = "Total " + row.querySelector(".c-end").textContent.trim();
       amount.value = input.value;
       amount.setAttribute("aria-label", input.getAttribute("aria-label"));
       remove.hidden = !input.value;
@@ -583,6 +583,115 @@
       // Opened from the keyboard, the amount is where the keys carry on
       // from. After a press of the mouse it isn't left with a ring round it.
       var button = paid.querySelector(".paid-show");
+      if (byKeys) button.focus();
+      else button.blur();
+    });
+  }
+
+  // --------------------------------------------------------------- extras
+  // The Pay page's bonus and food treats: a month's two amounts in one box.
+  // Saved, they move the total, the difference, the top line and all months
+  // together, so the answer brings the page worked out again and those parts
+  // are put in place.
+  function initExtras() {
+    var form = document.querySelector(".pay-form.is-live");
+    var pop = document.getElementById("extra-pop");
+    if (!form || !pop) return;
+    var status = document.getElementById("pay-status");
+    var error = document.getElementById("extra-pop-error");
+    var saveButton = document.getElementById("extra-pop-save");
+    var boxes = [].slice.call(pop.querySelectorAll("input[data-kind]"));
+    var key = "";  // the month being typed in
+    var busy = false, downOutside = false, byKeys = false;
+
+    function rowOf(month) { return form.querySelector('tr[data-month="' + month + '"]'); }
+    function heldBy(box) { return rowOf(key).querySelector('input[name="' + box.dataset.kind + "_" + key + '"]'); }
+    // The rows' own boxes only hold what's saved; left out of the form, so
+    // saving a Paid amount doesn't send them too.
+    function holdOnly() {
+      form.querySelectorAll(".extra-edit input").forEach(function (input) { input.disabled = true; });
+    }
+    function say(text, state) {
+      status.textContent = text;
+      status.setAttribute("data-state", state);
+    }
+    function wrong(words, names) {
+      boxes.forEach(function (box) {
+        var bad = !!words && names.indexOf(box.dataset.kind + "_" + key) >= 0;
+        box.closest(".pay-pop-box").classList.toggle("is-bad", bad);
+        box.setAttribute("aria-invalid", String(bad));
+      });
+      error.textContent = words;
+    }
+
+    function put(html) {
+      var page = new DOMParser().parseFromString(html, "text/html");
+      [".pay-hero", '.pay-form tr[data-month="' + key + '"]', ".pay-form tfoot"].forEach(function (part) {
+        var now = document.querySelector(part), next = page.querySelector(part);
+        if (now && next) now.innerHTML = next.innerHTML;
+      });
+      holdOnly();
+    }
+
+    function send() {
+      var changed = boxes.some(function (box) { return box.value.trim() !== heldBy(box).value; });
+      if (busy) return;
+      if (!changed) { pop.close(); return; }
+      var data = new FormData();
+      data.set("autosave", "1");
+      data.set("page", "1");
+      boxes.forEach(function (box) { data.set(box.dataset.kind + "_" + key, box.value.trim()); });
+      busy = saveButton.disabled = true;
+      say("Saving…", "saving");
+      fetch(window.location.pathname, {
+        method: "POST", body: data, credentials: "same-origin",
+        headers: { Accept: "application/json" }
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then(function (res) {
+        if (res.bad.length) {
+          say("", "");
+          wrong("Type the amount as a number, like 1000", res.bad);
+          boxes.filter(function (box) { return box.getAttribute("aria-invalid") === "true"; })[0].select();
+          return;
+        }
+        put(res.page);
+        say("Saved · " + res.saved_at, "saved");
+        pop.close();
+      }).catch(function () {
+        say("", "");
+        wrong("Couldn't save. Try again.", []);
+      }).then(function () {
+        busy = saveButton.disabled = false;
+      });
+    }
+
+    holdOnly();
+    form.addEventListener("click", function (e) {
+      var button = e.target.closest(".extra-show");
+      if (!button) return;
+      var row = button.closest("tr");
+      byKeys = e.detail === 0;  // Enter or Space, as for Paid
+      key = row.dataset.month;
+      document.getElementById("extra-pop-title").textContent = row.querySelector(".pay-m").textContent;
+      document.getElementById("extra-pop-sub").textContent = "Total " + row.querySelector(".c-end").textContent.trim();
+      boxes.forEach(function (box) { box.value = heldBy(box).value; });
+      wrong("", []);
+      pop.showModal();
+      boxes[0].focus();
+      boxes[0].select();
+    });
+    document.getElementById("extra-pop-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      send();
+    });
+    document.getElementById("extra-pop-cancel").addEventListener("click", function () { pop.close(); });
+    pop.addEventListener("input", function () { if (error.textContent) wrong("", []); });
+    pop.addEventListener("mousedown", function (e) { downOutside = e.target === pop; });
+    pop.addEventListener("click", function (e) { if (e.target === pop && downOutside) pop.close(); });
+    pop.addEventListener("close", function () {
+      var button = rowOf(key).querySelector(".extra-show");
       if (byKeys) button.focus();
       else button.blur();
     });
@@ -3716,6 +3825,7 @@
     initProfilePop();
     initMoreSheet();
     initPay();
+    initExtras();
     initDouble();
     initDayType();
     initTimesheetCopy();

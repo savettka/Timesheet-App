@@ -151,6 +151,9 @@ This mirrors the logic in the original spreadsheet:
   hour worked on it is paid once more at the month's hourly rate. It shows apart from
   overtime on Pay, Home, Calendar and the weekly email, and is paid even in a month behind.
   The day's hours, the balance and the downloads don't change. Press it again to take it off.
+- **Extras** — on Pay, press **Add** under Extras to type a month's bonus and food treats. Each
+  shows on its own, and both count in the month's Total, its Difference from Paid, the figure
+  at the top, all months together and Home's month end.
 - **Weekly email** — 15 minutes after you log out on the week's last workday (Saturday), STM
   emails you the week in the layout of a weekly attendance summary: working days, working time, break
   time and productivity (time worked over the days worked at the daily target), the week
@@ -451,7 +454,7 @@ Off by default. With a key set, STM encrypts what's written before it reaches th
 database, so a copy of `instance/stm.db` (or one of its backups) gives away none of it:
 
 - the words on Timesheet lines, the timer's task and a day's notes and leave name;
-- salaries and payslip figures;
+- salaries, payslip figures, bonuses and food treats;
 - week templates and the reasons on balance adjustments;
 - email addresses and the leave calendar's secret link.
 

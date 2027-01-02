@@ -86,6 +86,9 @@ class User(UserMixin, db.Model):
     pay_records = db.relationship(
         "PayRecord", backref="user", lazy=True, cascade="all, delete-orphan"
     )
+    pay_extras = db.relationship(
+        "PayExtra", backref="user", lazy=True, cascade="all, delete-orphan"
+    )
     week_templates = db.relationship(
         "WeekTemplate", backref="user", lazy=True, cascade="all, delete-orphan",
         order_by="WeekTemplate.name",
@@ -314,6 +317,22 @@ class PayRecord(db.Model):
     paid = db.Column(SealedNumber, nullable=False)
 
     __table_args__ = (db.UniqueConstraint("user_id", "month", name="uq_pay_record_user_month"),)
+
+
+class PayExtra(db.Model):
+    """Money a month pays beside salary and overtime, typed on the Pay page:
+    a bonus, food treats, or both. Counted in the month's total
+    (logic.month_pay). month is the month's 1st."""
+
+    KINDS = (("bonus", "Bonus"), ("food", "Food treats"))
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    month = db.Column(db.Date, nullable=False)
+    bonus = db.Column(SealedNumber, nullable=True)
+    food = db.Column(SealedNumber, nullable=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "month", name="uq_pay_extra_user_month"),)
 
 
 class WeekTemplate(db.Model):

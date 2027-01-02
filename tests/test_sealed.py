@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 
 from app import create_app, db, sealed
-from app.models import (BalanceAdjustment, PayRecord, Salary, TimeEntry, User, WeekTemplate,
+from app.models import (BalanceAdjustment, PayExtra, PayRecord, Salary, TimeEntry, User, WeekTemplate,
                         WorkBlock)
 from conftest import TestConfig
 
@@ -68,6 +68,7 @@ def a_full_account():
     db.session.add(block)
     db.session.add(Salary(user_id=user.id, starts=dt.date(2026, 11, 1), amount=54321.5))
     db.session.add(PayRecord(user_id=user.id, month=dt.date(2026, 10, 1), paid=50123.25))
+    db.session.add(PayExtra(user_id=user.id, month=dt.date(2026, 10, 1), bonus=61234.5, food=71234.5))
     db.session.add(WeekTemplate(user_id=user.id, name="Usual", lines=json.dumps(
         [{"weekday": 0, "start": 540, "end": 600, "text": "Payroll run"}])))
     db.session.add(BalanceAdjustment(user_id=user.id, date=THU, hours=2.0, reason="Time off in lieu"))
@@ -85,6 +86,8 @@ SEALED = (
     ("SELECT ics_token FROM user WHERE username = 'asha'", "calendar-secret"),
     ("SELECT amount FROM salary", "54321"),
     ("SELECT paid FROM pay_record", "50123"),
+    ("SELECT bonus FROM pay_extra", "61234"),
+    ("SELECT food FROM pay_extra", "71234"),
     ("SELECT lines FROM week_template", "Payroll run"),
     ("SELECT reason FROM balance_adjustment", "lieu"),
 )
@@ -101,6 +104,7 @@ def check_reads_back(user_id):
     assert block.text == "VAT return" and block.is_copied
     assert user.salaries[0].amount == 54321.5 and isinstance(user.salaries[0].amount, float)
     assert user.pay_records[0].paid == 50123.25
+    assert (user.pay_extras[0].bonus, user.pay_extras[0].food) == (61234.5, 71234.5)
     assert json.loads(user.week_templates[0].lines)[0]["text"] == "Payroll run"
     assert user.balance_adjustments[0].reason == "Time off in lieu"
 
